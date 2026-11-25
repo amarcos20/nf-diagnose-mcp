@@ -30,6 +30,8 @@ Diagnose Nextflow / nf-core runs that failed (or look wrong) from the files the 
 
 Typical flow: list_runs to find the run -> failed_tasks for what failed and the evidence ->
 explain_exit_code for what an exit status means (with sources) -> task_resources when memory or time is suspected.
+failed_tasks is also the tool for a run that ended OK but whose results look incomplete. compare_runs explains why
+-resume ran tasks again, or what changed since a run that worked.
 `run` is a path to the launch directory (where `nextflow run` was started) or to the --outdir;
 paths may be relative to the first allowed root. Outputs are truncated on purpose and say so."""
 
@@ -183,6 +185,27 @@ def create_server(config: Config) -> FastMCP:
         return await _run(ctx, "task_resources", lambda sb: tools.task_resources_report(
             sb, run, run_name or None, threshold, max_tasks))
 
+    @mcp.tool(annotations=_READ_ONLY)
+    async def compare_runs(ctx: Context, run: str, run_name: str = "", baseline: str = "",
+                           baseline_name: str = "") -> CallToolResult:
+        """What changed between two runs: why -resume ran tasks again instead of reusing them,
+        or why a run that used to work fails now.
+
+        Compares the launches (command line, revision, versions, params) and, process by
+        process, each task that was not reused with the same task of the earlier run:
+        command, container, input files and their dates. Separates causes from their
+        consequences downstream, and says when no cause can be seen in the files.
+
+        Args:
+            run: launch directory or --outdir of the later run.
+            run_name: Nextflow run name of the later run. Empty = the latest run there.
+            baseline: launch directory of the earlier run. Empty = the same as `run`.
+            baseline_name: Nextflow run name of the earlier run. Empty = the run before it
+                (of the same session, when there is one).
+        """
+        return await _run(ctx, "compare_runs", lambda sb: tools.compare_runs_report(
+            sb, run, run_name or None, baseline or None, baseline_name or None))
+
     # -- prompt ------------------------------------------------------------
 
     @mcp.prompt(title="Diagnose a Nextflow run")
@@ -199,7 +222,8 @@ def create_server(config: Config) -> FastMCP:
             "2. Call failed_tasks for that run. Read the exit status, Nextflow's own error, the command, "
             "the requested against used resources and the end of .command.err / .command.log.\n"
             "3. For each distinct exit status, call explain_exit_code (pass executor='slurm' for SLURM runs).\n"
-            "4. If memory or time is suspected (exit 137/140/143, or no exit status), call task_resources.\n\n"
+            "4. If memory or time is suspected (exit 137/140/143, or no exit status), call task_resources.\n"
+            "5. If the same pipeline worked before, or -resume ran tasks again, call compare_runs.\n\n"
             "Then state the most likely cause, quoting the lines of evidence it rests on and the file each "
             "comes from, and the fix. Say what the files do not show (e.g. scheduler accounting) instead of "
             "guessing. The tools only read files: do not claim anything was re-run or changed."

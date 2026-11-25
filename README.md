@@ -90,7 +90,7 @@ you choose.
 
 ## How it works
 
-The assistant calls one of four tools over stdio. Each tool reads the run's
+The assistant calls one of five tools over stdio. Each tool reads the run's
 files through the sandbox and returns bounded text plus a small
 summary; nothing flows back to the disk. The server also offers one prompt
 and the exit-code explanations as resources.
@@ -105,6 +105,7 @@ flowchart LR
         ft["failed_tasks"]
         ee["explain_exit_code"]
         tr["task_resources"]
+        cr["compare_runs"]
         pr["prompt: diagnose_run"]
         rs["resources:<br/>nf-diagnose://exit-codes/…"]
         sb{{"Sandbox<br/>allowed roots only,<br/>read-only"}}
@@ -124,7 +125,7 @@ flowchart LR
     client -- "tool call, prompt,<br/>resource read" --> server
     server -- "text + summary in _meta,<br/>or isError" --> client
     server -. "roots/list (only if no<br/>roots on the command line)" .-> client
-    lr & ft & tr --> sb
+    lr & ft & tr & cr --> sb
     ee & rs --> kb
     ft -. "exit meaning" .-> kb
     sb --> hist & log & pi & work & sheet
@@ -137,6 +138,7 @@ flowchart LR
     A["list_runs<br/>which run?"] --> B["failed_tasks<br/>what failed, with evidence"]
     B --> C["explain_exit_code<br/>what the status means"]
     B --> D["task_resources<br/>memory / time suspected?"]
+    B --> E["compare_runs<br/>it worked before, or<br/>-resume re-ran tasks?"]
     C -.-> D
 ```
 
@@ -145,18 +147,20 @@ Inside the package, every module that needs a file goes through
 
 ```mermaid
 flowchart TD
-    server["server.py<br/>MCP wiring, roots, prompt,<br/>resources, CLI"] --> tools["tools.py<br/>the four tools"]
+    server["server.py<br/>MCP wiring, roots, prompt,<br/>resources, CLI"] --> tools["tools.py<br/>the five tools"]
     server --> schema["schema.py<br/>summary schemas"]
     server --> sandbox
 
     tools --> runs["runs.py<br/>find runs, match trace/report"]
     tools --> tasks["tasks.py<br/>task tables, work-dir evidence"]
     tools --> resources["resources.py<br/>requested vs used"]
+    tools --> compare["compare.py<br/>two runs, task by task"]
     tools --> exit["exit_codes.py<br/>meanings + sources"]
     tools --> textutil["textutil.py<br/>clip, render, limits"]
 
     runs --> nflog["nflog.py<br/>.nextflow.log parser"]
     tasks --> runs
+    compare --> tasks
     resources --> tasks
     resources --> exit
 
@@ -166,7 +170,7 @@ flowchart TD
 
 ## Tools
 
-All four tools are read-only and return plain, YAML-like text for the
+All five tools are read-only and return plain, YAML-like text for the
 assistant. The text is the evidence. Each result also carries a small summary
 for programs in `_meta["nf-diagnose/summary"]` (see
 [schema.py](src/nf_diagnose_mcp/schema.py)): the run, its status, the failed
@@ -178,7 +182,7 @@ outside 0–255) returns a one-line error with `isError: true`.
 
 The intended
 order is `list_runs` → `failed_tasks` → `explain_exit_code` →
-`task_resources`.
+`task_resources`, and `compare_runs` when there is an earlier run to compare with.
 
 Wherever a tool takes `run`, it accepts the launch directory (where
 `nextflow run` was started), the `--outdir`, its `pipeline_info/`, or a
@@ -289,6 +293,38 @@ against the request). Killed tasks have no usage metrics, because Nextflow
 could not collect them; the tool says so and points to the successful tasks
 of the same process for comparison.
 
+### `compare_runs`
+
+What changed between two runs: why `-resume` ran tasks again instead of reusing
+them, or why a run that used to work fails now.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `run` | required | The later run, as shown by `list_runs` |
+| `run_name` | latest run there | Its Nextflow run name |
+| `baseline` | same as `run` | Launch directory of the earlier run |
+| `baseline_name` | the run before, of the same session if there is one | Nextflow run name of the earlier run |
+
+It compares the two launches (command line, revision, versions, work directory,
+config files, params) and which tasks changed outcome. Then each task that was
+not reused is compared with the same task of the earlier run:
+
+| Reason | Seen in |
+|---|---|
+| the command changed (with the changed lines) | `.command.sh` |
+| the container image changed | `.command.run` |
+| different input files | `.command.run` |
+| an input file, or a script in `bin/`, was modified since | file dates |
+| the task had not succeeded, or is new, or its work directory is gone | task tables, `work/` |
+| a remote input was downloaded again by another session | `.command.run` |
+| only a consequence: an input comes from a task that was itself run again | `.command.run` |
+| launched with other container options or scheduler directives (does not affect reuse) | `.command.run` |
+
+Processes that ran again only as a consequence are listed apart from those where
+something changed. Nextflow's task hash is not stored in readable form, so when no
+difference is visible the tool says so and names what it cannot see, instead of
+guessing. File dates are not compared when the work directory was moved or copied.
+
 ## Prompt and resources
 
 | Kind | Name | What it gives |
@@ -308,6 +344,8 @@ In Claude Code the prompt appears as `/mcp__nf-diagnose__diagnose_run`.
 | `pipeline_info/execution_report_*.html` | The richest task table: attempt, work directory, requested CPUs, memory and time |
 | `pipeline_info/execution_trace_*.txt` | Task table when the report is missing or has none |
 | `work/xx/yyyy…/.command.sh`, `.command.run`, `.command.err`, `.command.log`, `.exitcode` | Evidence for each failed task |
+| Pipeline scripts named in the log, if in the allowed roots | The line of an error in the workflow code, and where a process is called |
+| Dates of input files and of `bin/` scripts | `compare_runs` |
 | The file named in a validation error (e.g. the samplesheet) | Its first lines |
 
 Trace and report files are matched to runs by timestamp. Task directories are
@@ -343,6 +381,7 @@ Outputs are truncated on purpose, and every truncation is marked in the text.
 | One line of file content | 300 characters |
 | End of `.command.err` / `.command.log` read | last 256 KB |
 | Validated file shown | first 5 lines, from the first 4 KB |
+| `compare_runs` | 8,000 characters; 60 tasks compared per process, 600 in total |
 | Directory scan | 4 levels, 5,000 directories |
 
 ## Limitations
@@ -385,18 +424,19 @@ The code is in [src/nf_diagnose_mcp/](src/nf_diagnose_mcp/):
 |---|---|
 | `server.py` | MCP wiring: tools, roots, prompt, resources, the command-line entry point |
 | `schema.py` | Shape of the summary each tool puts in `_meta` |
-| `tools.py` | The four tools as plain functions returning bounded text |
+| `tools.py` | The five tools as plain functions returning bounded text |
 | `runs.py` | Finding runs and matching trace/report files to them |
 | `nflog.py` | Parser for `.nextflow.log` |
 | `tasks.py` | Task tables and evidence from task work directories |
 | `resources.py` | Requested against used resources |
+| `compare.py` | What changed between two runs, and why tasks were not reused |
 | `exit_codes.py` | Exit-status explanations and their sources |
 | `sandbox.py` | The only module that touches the filesystem |
 | `textutil.py` | Clipping, unit parsing, rendering, output limits |
 
-[fixtures/](fixtures/) holds seven real launch directories of `nf-core/demo`:
-one success and four different failures on a workstation, and two failures
-on a SLURM cluster. Each has an `EXPECTED.md` with the
+[fixtures/](fixtures/) holds real launch directories: `nf-core/demo`, one
+success and four different failures on a workstation and two failures on a
+SLURM cluster; and seven runs of small pipelines that are not nf-core. Each has an `EXPECTED.md` with the
 true cause and the command that produced it. They are the reference for
 evaluating a diagnosis, so they are never edited to match the tools' output.
 See [fixtures/README.md](fixtures/README.md) for what is committed and how

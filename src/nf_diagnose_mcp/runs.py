@@ -387,6 +387,18 @@ def resolve_run(sandbox: Sandbox, run: str, run_name: str | None = None) -> Run:
     return candidates[-1]
 
 
+def previous_run(sandbox: Sandbox, run: Run) -> Run | None:
+    """The run before this one in the same launch directory: of the same session
+    (what ``-resume`` continues), else simply the one before."""
+    if run.launch_dir is None:
+        return None
+    before = [r for r in runs_in_launch_dir(sandbox, run.launch_dir)
+              if r.name != run.name and (r.started or "") < (run.started or "")]
+    before.sort(key=lambda r: r.started or "")
+    same = [r for r in before if r.session_id and r.session_id == run.session_id]
+    return (same or before or [None])[-1]
+
+
 def effective_status(sandbox: Sandbox, run: Run) -> tuple[str, str | None]:
     """(status, note). Does not trust ``.nextflow/history`` alone:
     runs that abort during parameter validation are recorded there as '-'."""

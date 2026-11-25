@@ -412,13 +412,13 @@ def read_wrapper_facts(sandbox: Sandbox, workdir: Path) -> dict:
     return facts
 
 
-def staged_sources(sandbox: Sandbox, workdir: Path, limit: int = 500) -> list[str]:
-    """Source paths of the inputs staged into a task directory (``nxf_stage``
-    in ``.command.run``), as recorded: they may be stale absolute paths."""
+def staged_inputs(sandbox: Sandbox, workdir: Path, limit: int = 500) -> list[tuple[str, str]]:
+    """(name in the task directory, source path) of the inputs staged into it
+    (``nxf_stage`` in ``.command.run``). Sources as recorded: they may be stale."""
     path = workdir / ".command.run"
-    sources: list[str] = []
+    staged: list[tuple[str, str]] = []
     if not sandbox.is_file(path):
-        return sources
+        return staged
     in_stage = False
     try:
         for line in sandbox.iter_lines(path, 1024 * 1024):
@@ -429,12 +429,16 @@ def staged_sources(sandbox: Sandbox, workdir: Path, limit: int = 500) -> list[st
             elif in_stage:
                 m = _STAGE.search(line)
                 if m:
-                    sources.append(m.group(1))
-                    if len(sources) >= limit:
+                    staged.append((m.group(2), m.group(1)))
+                    if len(staged) >= limit:
                         break
     except SandboxError:
         pass
-    return sources
+    return staged
+
+
+def staged_sources(sandbox: Sandbox, workdir: Path, limit: int = 500) -> list[str]:
+    return [source for _, source in staged_inputs(sandbox, workdir, limit)]
 
 
 def workdir_files(sandbox: Sandbox, workdir: Path, limit: int = 30) -> str:

@@ -1,4 +1,4 @@
-"""The four tools as plain functions returning size-bounded text.
+"""The five tools as plain functions returning size-bounded text.
 
 Kept separate from the MCP wiring so they can be tested without a client.
 Each tool has a ``*_report`` function returning a :class:`Report`: the text
@@ -7,14 +7,15 @@ MCP result's ``_meta``). The plain functions return the text only.
 """
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import exit_codes, resources
+from . import compare, exit_codes, resources
 from .nflog import java_frame, script_locations
-from .runs import (Run, discover, effective_status, option_from_command, resolve_run,
+from .runs import (Run, discover, effective_status, option_from_command, previous_run, resolve_run,
                    task_counts)
 from .sandbox import Sandbox, SandboxError
 from .tasks import (Task, collect_evidence, input_problem_hint, load_tasks, locate_workdir, tail_file,
@@ -26,6 +27,7 @@ MAX_SHARED_SCAN = 200       # completed tasks whose .command.run is read to find
 MAX_SHARED_SHOWN = 10
 MAX_SUMMARY_GROUPS = 50
 MAX_LOST_ROWS = 8
+MAX_EFFECTS = 10
 
 
 class InvalidArgument(ValueError):
@@ -654,3 +656,149 @@ def task_resources_report(sandbox: Sandbox, run: str, run_name: str | None = Non
     summary = {"run": _run_summary(out), "killed_by_signal": len(result["killed"]),
                "near_limit": len(result["near"]), "threshold": threshold}
     return _report(out, "task_resources", summary, "lower max_tasks")
+
+
+# -- compare_runs ------------------------------------------------------------
+
+def compare_runs(sandbox: Sandbox, run: str, run_name: str | None = None,
+                 baseline: str | None = None, baseline_name: str | None = None) -> str:
+    return compare_runs_report(sandbox, run, run_name, baseline, baseline_name).text
+
+
+def _params(sandbox: Sandbox, run: Run) -> dict | None:
+    if run.params_path is None:
+        return None
+    try:
+        data = json.loads(sandbox.read_text(run.params_path, 1024 * 1024)[0])
+    except (SandboxError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _resume_note(run: Run, base: Run) -> str | None:
+    words = (run.command or "").split()
+    if "-resume" not in words:
+        return ("this run was not started with -resume, so Nextflow reused nothing, whatever the tasks look like. "
+                "The differences below are what would also stop a -resume from reusing them")
+    if run.session_id and base.session_id and run.session_id != base.session_id:
+        return (f"the two runs belong to different sessions ({base.session_id[:8]} and {run.session_id[:8]}): "
+                "-resume continues one session, so this run could not reuse tasks of this baseline")
+    return None
+
+
+def _outcome_changes(tasks: list[Task], old: list[Task]) -> list[str]:
+    before = dict.fromkeys(t.name for t in old)
+    now: dict[str, None] = dict.fromkeys(t.name for t in tasks)
+
+    def names(ts: list[Task], failed: bool) -> set[str]:
+        ok = {t.name for t in ts if t.status in compare.REUSABLE and not t.failed}
+        return {t.name for t in ts if t.failed} - ok if failed else ok      # a retry that worked is a success
+    ok_now, ok_before, bad_now, bad_before = names(tasks, False), names(old, False), names(tasks, True), names(old, True)
+    broke = [n for n in now if n in bad_now and n in ok_before]
+    fixed = [n for n in now if n in ok_now and n in bad_before]
+    gone = [n for n in before if n not in now]
+    rows = []
+    for label, which in (("failed now, succeeded in the baseline", broke),
+                         ("succeeded now, failed in the baseline", fixed),
+                         ("in the baseline only", gone)):
+        if which:
+            rows.append(f"{label}: {len(which)} ({clip_line(', '.join(which), 250)})")
+    return rows
+
+
+def compare_runs_report(sandbox: Sandbox, run: str, run_name: str | None = None,
+                        baseline: str | None = None, baseline_name: str | None = None) -> Report:
+    r = resolve_run(sandbox, run, run_name)
+    if baseline or baseline_name:
+        base = resolve_run(sandbox, baseline or run, baseline_name)
+    else:
+        found = previous_run(sandbox, r)
+        if found is None:
+            raise InvalidArgument("no earlier run in this launch directory; give `baseline` (another launch directory) "
+                                  "or `baseline_name`")
+        base = found
+    if base.name == r.name and base.launch_dir == r.launch_dir:
+        raise InvalidArgument("the run and the baseline are the same run")
+
+    out: dict = {"run": None, "baseline": None}
+    summary: dict = {}
+    for label, which in (("run", r), ("baseline", base)):
+        head = _run_header(sandbox, which)
+        out[label] = head
+    tasks, notes = load_tasks(sandbox, r)
+    old, _ = load_tasks(sandbox, base)
+    for head, ts in ((out["run"], tasks), (out["baseline"], old)):
+        head["tasks"] = _counts_text(Counter(t.status or "?" for t in ts)) or "0 (no task was run)"
+    out["resume"] = _resume_note(r, base)
+    if not tasks:
+        notes.append("the run has no task: it ended before any was submitted (see failed_tasks)")
+    out["run_differences"] = compare.run_differences(sandbox, r, base, (_params(sandbox, base), _params(sandbox, r))) or \
+        "none in command line, revision, Nextflow version, profile or work directory"
+    if old and tasks:
+        out["outcome_changes"] = _outcome_changes(tasks, old)
+
+    diffs = compare.compare_tasks(sandbox, r, base, tasks, old)
+    resumed = out["resume"] is None
+    reasons: Counter = Counter()
+    rows = []
+    for d in diffs:
+        row: dict = {"process": d.process, **({"tasks": d.tasks} if not resumed else {"reused": f"{d.reused} of {d.tasks}"})}
+        whys = []
+        for kind, text in compare.KINDS.items():
+            hits = d.findings.get(kind)
+            if not hits:
+                continue
+            reasons[kind] += len(hits)
+            names = clip_line(", ".join(compare.label(t) for t, _ in hits), 200)
+            why: dict = {"reason": f"{text} — {len(hits)} of {d.tasks - d.reused} task(s)"
+                                   + (f": {names}" if len(hits) < d.tasks - d.reused or len(hits) <= 5 else "")}
+            t, detail = hits[0]
+            if detail:
+                why["example"] = f"{compare.label(t)}:" + ("\n" if "\n" in detail else " ") + detail
+            whys.append(why)
+        row["not_reused_because" if resumed else "differences"] = whys
+        if d.not_compared:
+            row["not_compared"] = f"{d.not_compared} (beyond the limit, or their work directory was not found)"
+        rows.append(row)
+    # processes where something was re-run for a reason of its own come first, then the
+    # consequences, then those that were reused completely (one line for all of them)
+    complete = [row["process"] for row, d in zip(rows, diffs) if d.reused == d.tasks]
+    effects = [d for d in diffs if d.findings and set(d.findings) <= compare.CONSEQUENCES]
+    new = [d for d in diffs if set(d.findings) == {"new"} and not d.reused]
+    # without a -resume there was nothing to reuse, so "no difference" needs no explanation
+    same = [d for d in diffs if set(d.findings) == {"undetermined"} and not resumed]
+    causes = [(row, d) for row, d in zip(rows, diffs)
+              if d.reused != d.tasks and d not in effects and d not in new and d not in same]
+    causes.sort(key=lambda pair: not set(pair[1].findings) - compare.CONSEQUENCES - {"undetermined"})
+    out["processes"] = [row for row, _ in causes] or (
+        "every task was reused" if tasks and not effects and not new and not same else None)
+    if same:
+        out["no_difference_found"] = (f"{len(same)} processes (command, container, input files): "
+                                      + clip_line(", ".join(d.process for d in same), 400))
+    if new:
+        out["new_processes"] = (f"{len(new)} with no task in the baseline: "
+                                + clip_line(", ".join(f"{d.process} ({d.tasks})" for d in new), 500))
+    if effects:
+        out["consequences_only"] = {
+            "processes": [f"{d.process}: {d.reused} of {d.tasks} reused, e.g. {compare.label(t)}: {detail}"
+                          for d in effects[:MAX_EFFECTS] for t, detail in [next(iter(d.findings.values()))[0]]]
+            + ([f"…[{len(effects) - MAX_EFFECTS} more: "
+                + clip_line(", ".join(d.process for d in effects[MAX_EFFECTS:]), 300) + "]"] if len(effects) > MAX_EFFECTS else []),
+            "note": "only " + "; or ".join(compare.KINDS[k] for k in ("upstream", "staged_again")
+                                           if any(k in d.findings for d in effects)),
+        }
+    if complete:
+        out["reused_completely"] = f"{len(complete)} processes: {clip_line(', '.join(complete), 400)}"
+    if reasons.get("undetermined") and resumed:
+        notes.append("undetermined: what else goes into the hash cannot be read from these files: values used only in "
+                     "directives or not at all, scripts in bin/, conda/module/Spack settings, the cache mode, `cache false`, "
+                     "an input restored with an older date. Running with `-dump-hashes json` writes what was hashed to the log")
+    if reasons.get("input_modified"):
+        notes.append("input_modified: a changed date is enough, the content may be identical (the default cache mode "
+                     "hashes path, size and date; `cache 'lenient'` ignores the date)")
+    if notes:
+        out["notes"] = list(dict.fromkeys(notes))
+    summary.update(run=_run_summary(out["run"]), baseline=_run_summary(out["baseline"]),
+                   reused=sum(d.reused for d in diffs), not_reused=sum(d.tasks - d.reused for d in diffs),
+                   reasons=dict(reasons))
+    return _report(out, "compare_runs", summary, "compare two runs of fewer processes")

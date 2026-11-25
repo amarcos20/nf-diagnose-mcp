@@ -10,6 +10,7 @@ MAX_CHARS = {
     "failed_tasks": 12000,
     "explain_exit_code": 5000,
     "task_resources": 6000,
+    "compare_runs": 8000,
 }
 MAX_LINE_CHARS = 300
 

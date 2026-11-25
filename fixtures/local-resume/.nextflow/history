@@ -1,0 +1,2 @@
+2026-11-25 19:12:23	1.9s	clever_meucci	OK	cf4d75f05cdd50f1be3fa600e0647df1	bd329ca4-0812-4b1b-836f-b7bcedc76a8b	nextflow run main.nf
+2026-11-25 19:12:28	2.3s	awesome_lamport	OK	cf4d75f05cdd50f1be3fa600e0647df1	bd329ca4-0812-4b1b-836f-b7bcedc76a8b	nextflow run main.nf -resume --minq 30

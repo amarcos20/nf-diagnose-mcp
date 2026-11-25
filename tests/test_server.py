@@ -9,7 +9,7 @@ from conftest import FIXTURES, N_RUNS
 from nf_diagnose_mcp import schema
 from nf_diagnose_mcp.server import SUMMARY_KEY
 
-TOOLS = {"list_runs", "failed_tasks", "explain_exit_code", "task_resources"}
+TOOLS = {"list_runs", "failed_tasks", "explain_exit_code", "task_resources", "compare_runs"}
 
 
 async def _session(work, server_args=(str(FIXTURES),), cwd=None, roots=None):

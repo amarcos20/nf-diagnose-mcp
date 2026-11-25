@@ -20,6 +20,7 @@ EXPECTED_STATUS = {
     "local-lost-samples": "OK",
     "local-script-error": "ERR",
     "local-interrupted": "ERR",
+    "local-resume": "OK",
 }
 
 

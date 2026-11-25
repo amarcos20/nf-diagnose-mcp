@@ -84,6 +84,13 @@ class Sandbox:
     def size(self, path: str | os.PathLike[str]) -> int:
         return self.resolve(path).stat().st_size
 
+    def mtime(self, path: str | os.PathLike[str]) -> float | None:
+        """Modification time, or None if it cannot be known (outside the roots, missing)."""
+        try:
+            return self.resolve(path).stat().st_mtime
+        except (SandboxError, OSError):
+            return None
+
     def listdir(self, path: str | os.PathLike[str]) -> list[str]:
         """Names in a directory (sorted). Empty if unreadable."""
         real = self.resolve(path)

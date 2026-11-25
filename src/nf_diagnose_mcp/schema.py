@@ -45,6 +45,15 @@ class FailedTasksOutput(BaseModel):
     truncated: bool
 
 
+class CompareRunsOutput(BaseModel):
+    run: RunSummary
+    baseline: RunSummary
+    reused: int = Field(description="Tasks reused from the cache in `run`")
+    not_reused: int
+    reasons: dict[str, int] = Field(description="Tasks per reason kind (a task can have several)")
+    truncated: bool
+
+
 class ExitCodeOutput(BaseModel):
     exit_code: str
     signal: str | None = Field(description="Signal name when the status is 128+signal")

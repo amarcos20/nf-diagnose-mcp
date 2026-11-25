@@ -22,6 +22,7 @@ with the true cause of the outcome and the exact command.
 | `local-empty-channel` | status OK, two of three processes never got input |
 | `local-lost-samples` | status OK, two samples dropped by a `join` |
 | `local-script-error` | error in the workflow code, no task failed |
+| `local-resume` | two runs; `-resume` ran most tasks again |
 | `local-interrupted` | Nextflow received SIGINT |
 
 ## What is and is not committed
