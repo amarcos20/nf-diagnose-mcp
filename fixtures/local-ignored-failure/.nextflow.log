@@ -1,0 +1,86 @@
+nov.-25 19:06:17.941 [main] DEBUG nextflow.cli.Launcher - $> nextflow run main.nf
+nov.-25 19:06:18.044 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/user/.nextflow/plugins; core-plugins: nf-agent-pi@0.6.0,nf-agent@0.2.0,nf-amazon@3.12.1,nf-azure@1.24.3,nf-cloudcache@0.6.2,nf-codecommit@0.6.1,nf-console@1.3.1,nf-google@1.29.1,nf-k8s@1.6.2,nf-seqera@0.26.2,nf-tower@1.32.2,nf-wave@1.22.5
+nov.-25 19:06:18.069 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+nov.-25 19:06:18.071 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+nov.-25 19:06:18.074 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.14.1 in 'deployment' mode
+nov.-25 19:06:18.083 [main] DEBUG nextflow.plugin.PluginUpdater - Using local update repository: /home/user/.nextflow/plugins
+nov.-25 19:06:18.091 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+nov.-25 19:06:18.115 [main] DEBUG nextflow.config.ConfigParserFactory - Using config parser v2
+nov.-25 19:06:18.141 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+nov.-25 19:06:18.142 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+nov.-25 19:06:18.161 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/user/.nextflow/secrets/store.json
+nov.-25 19:06:18.173 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [LocalSecretsProvider] - activable => LocalSecretsProvider
+nov.-25 19:06:18.316 [main] DEBUG nextflow.Session - Session UUID: 7572f809-c8cc-4403-a9c8-7e874e8bfdb7
+nov.-25 19:06:18.317 [main] DEBUG nextflow.Session - Run name: marvelous_almeida
+nov.-25 19:06:18.318 [main] DEBUG nextflow.Session - Executor pool size: 16
+nov.-25 19:06:18.329 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+nov.-25 19:06:18.336 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:18.359 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 26.10.5 build 14654
+  Created: 02-11-2026 17:37 UTC (17:37 WEST)
+  System: Linux 7.0.0-43-generic
+  Runtime: Groovy 4.0.33 on OpenJDK 64-Bit Server VM 21.0.13.0.3+1-1-26.04.1-Ubuntu
+  Encoding: UTF-8 (UTF-8)
+  Process: 129633@workstation [127.0.1.1]
+  CPUs: 16 - Mem: 13 GB (1.9 GB) - Swap: 4 GB (2.1 GB)
+nov.-25 19:06:18.375 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+nov.-25 19:06:18.385 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 17; maxThreads: 1000
+nov.-25 19:06:18.480 [main] DEBUG nextflow.Session - Work-dir: /home/user/runs/local-ignored-failure/work [tmpfs]
+nov.-25 19:06:18.480 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /home/user/runs/local-ignored-failure/bin
+nov.-25 19:06:18.495 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[K8sExecutor]
+nov.-25 19:06:18.506 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+nov.-25 19:06:18.508 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+nov.-25 19:06:18.548 [main] DEBUG nextflow.Session - Session start
+nov.-25 19:06:18.555 [main] DEBUG nextflow.script.ScriptLoaderFactory - Using script parser v2
+nov.-25 19:06:19.203 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+nov.-25 19:06:19.416 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:19.416 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:19.423 [main] DEBUG nextflow.executor.Executor - [warm up] executor > local
+nov.-25 19:06:19.431 [main] DEBUG n.processor.LocalPollingMonitor - Creating local task monitor for executor 'local' > cpus=16; memory=13 GB; capacity=16; pollInterval=100ms; dumpInterval=5m
+nov.-25 19:06:19.439 [main] DEBUG n.processor.TaskPollingMonitor - >>> barrier register (monitor: local)
+nov.-25 19:06:19.473 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'QC': maxForks=0; fair=false; array=0
+nov.-25 19:06:19.514 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:19.515 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:19.515 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'MERGE': maxForks=0; fair=false; array=0
+nov.-25 19:06:19.520 [main] DEBUG nextflow.Session - Process names: QC, MERGE
+nov.-25 19:06:19.523 [main] DEBUG nextflow.Session - Igniting dataflow network (3)
+nov.-25 19:06:19.528 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > QC
+nov.-25 19:06:19.529 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > MERGE
+nov.-25 19:06:19.529 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Main: /home/user/runs/local-ignored-failure/main.nf
+nov.-25 19:06:19.529 [main] DEBUG nextflow.script.ScriptRunner - > Awaiting termination 
+nov.-25 19:06:19.529 [PathVisitor-1] DEBUG nextflow.file.PathVisitor - files for syntax: glob; folder: data/; pattern: *.txt; options: [:]
+nov.-25 19:06:19.530 [main] DEBUG nextflow.Session - Session await
+nov.-25 19:06:19.822 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:19.826 [Task submitter] INFO  nextflow.Session - [90/5482bf] Submitted process > QC (S3)
+nov.-25 19:06:19.846 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:19.848 [Task submitter] INFO  nextflow.Session - [af/31be23] Submitted process > QC (S1)
+nov.-25 19:06:19.862 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:19.865 [Task submitter] INFO  nextflow.Session - [ce/bdeaa8] Submitted process > QC (S5)
+nov.-25 19:06:19.872 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 3; name: QC (S3); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-ignored-failure/work/90/5482bfbed8e15b6aaf50d6bce511f1]
+nov.-25 19:06:19.875 [Task monitor] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'TaskFinalizer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:19.880 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:19.883 [Task submitter] INFO  nextflow.Session - [7f/bfae37] Submitted process > QC (S2)
+nov.-25 19:06:19.887 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 5; name: QC (S1); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-ignored-failure/work/af/31be233555b410680f89f165fd720a]
+nov.-25 19:06:19.897 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:19.898 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 1; name: QC (S5); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-ignored-failure/work/ce/bdeaa862dd3e673f59890086c11423]
+nov.-25 19:06:19.898 [Task submitter] INFO  nextflow.Session - [3c/5b752f] Submitted process > QC (S4)
+nov.-25 19:06:19.949 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 4; name: QC (S2); status: COMPLETED; exit: 1; error: -; workDir: /home/user/runs/local-ignored-failure/work/7f/bfae37d89e6ff08d15c2434d640f93]
+nov.-25 19:06:19.952 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 2; name: QC (S4); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-ignored-failure/work/3c/5b752f2c9254cec03fca90b643153f]
+nov.-25 19:06:19.958 [TaskFinalizer-4] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=QC (S2); work-dir=/home/user/runs/local-ignored-failure/work/7f/bfae37d89e6ff08d15c2434d640f93
+  error [nextflow.exception.ProcessFailedException]: Process `QC (S2)` terminated with an error exit status (1)
+nov.-25 19:06:19.968 [TaskFinalizer-4] INFO  nextflow.processor.TaskProcessor - [7f/bfae37] NOTE: Process `QC (S2)` terminated with an error exit status (1) -- Error is ignored
+nov.-25 19:06:19.999 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:20.001 [Task submitter] INFO  nextflow.Session - [ed/21bfad] Submitted process > MERGE
+nov.-25 19:06:20.048 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 6; name: MERGE; status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-ignored-failure/work/ed/21bfad2ffb15ac0f25f6f2f17b1544]
+nov.-25 19:06:20.087 [TaskFinalizer-6] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'PublishDir' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:20.089 [main] DEBUG nextflow.Session - Session await > all processes finished
+nov.-25 19:06:20.147 [Task monitor] DEBUG n.processor.TaskPollingMonitor - <<< barrier arrives (monitor: local) - terminating tasks monitor poll loop
+nov.-25 19:06:20.148 [main] DEBUG nextflow.Session - Session await > all barriers passed
+nov.-25 19:06:20.153 [main] DEBUG nextflow.util.ThreadPoolManager - Thread pool 'TaskFinalizer' shutdown completed (hard=false)
+nov.-25 19:06:20.153 [main] DEBUG nextflow.util.ThreadPoolManager - Thread pool 'PublishDir' shutdown completed (hard=false)
+nov.-25 19:06:20.169 [main] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=5; failedCount=1; ignoredCount=1; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=0; succeedDuration=86ms; failedDuration=61ms; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=4; peakCpus=4; peakMemory=0; ]
+nov.-25 19:06:20.176 [main] DEBUG nextflow.cache.CacheDB - Closing CacheDB done
+nov.-25 19:06:20.191 [main] DEBUG nextflow.util.ThreadPoolManager - Thread pool 'FileTransfer' shutdown completed (hard=false)
+nov.-25 19:06:20.192 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye

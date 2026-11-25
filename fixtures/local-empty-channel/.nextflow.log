@@ -1,0 +1,82 @@
+nov.-25 19:06:21.278 [main] DEBUG nextflow.cli.Launcher - $> nextflow run main.nf
+nov.-25 19:06:21.384 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/user/.nextflow/plugins; core-plugins: nf-agent-pi@0.6.0,nf-agent@0.2.0,nf-amazon@3.12.1,nf-azure@1.24.3,nf-cloudcache@0.6.2,nf-codecommit@0.6.1,nf-console@1.3.1,nf-google@1.29.1,nf-k8s@1.6.2,nf-seqera@0.26.2,nf-tower@1.32.2,nf-wave@1.22.5
+nov.-25 19:06:21.410 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+nov.-25 19:06:21.411 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+nov.-25 19:06:21.415 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.14.1 in 'deployment' mode
+nov.-25 19:06:21.425 [main] DEBUG nextflow.plugin.PluginUpdater - Using local update repository: /home/user/.nextflow/plugins
+nov.-25 19:06:21.433 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+nov.-25 19:06:21.455 [main] DEBUG nextflow.config.ConfigParserFactory - Using config parser v2
+nov.-25 19:06:21.482 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+nov.-25 19:06:21.483 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+nov.-25 19:06:21.502 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/user/.nextflow/secrets/store.json
+nov.-25 19:06:21.514 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [LocalSecretsProvider] - activable => LocalSecretsProvider
+nov.-25 19:06:21.666 [main] DEBUG nextflow.Session - Session UUID: 2d450e9d-3c5f-4482-b4e8-8c3a1ba31119
+nov.-25 19:06:21.667 [main] DEBUG nextflow.Session - Run name: festering_colden
+nov.-25 19:06:21.668 [main] DEBUG nextflow.Session - Executor pool size: 16
+nov.-25 19:06:21.680 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+nov.-25 19:06:21.688 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:21.714 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 26.10.5 build 14654
+  Created: 02-11-2026 17:37 UTC (17:37 WEST)
+  System: Linux 7.0.0-43-generic
+  Runtime: Groovy 4.0.33 on OpenJDK 64-Bit Server VM 21.0.13.0.3+1-1-26.04.1-Ubuntu
+  Encoding: UTF-8 (UTF-8)
+  Process: 129828@workstation [127.0.1.1]
+  CPUs: 16 - Mem: 13 GB (1.8 GB) - Swap: 4 GB (2.1 GB)
+nov.-25 19:06:21.732 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+nov.-25 19:06:21.742 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 17; maxThreads: 1000
+nov.-25 19:06:21.848 [main] DEBUG nextflow.Session - Work-dir: /home/user/runs/local-empty-channel/work [tmpfs]
+nov.-25 19:06:21.849 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /home/user/runs/local-empty-channel/bin
+nov.-25 19:06:21.865 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[K8sExecutor]
+nov.-25 19:06:21.876 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+nov.-25 19:06:21.878 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+nov.-25 19:06:21.925 [main] DEBUG nextflow.Session - Session start
+nov.-25 19:06:21.932 [main] DEBUG nextflow.script.ScriptLoaderFactory - Using script parser v2
+nov.-25 19:06:22.551 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+nov.-25 19:06:22.775 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:22.775 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:22.782 [main] DEBUG nextflow.executor.Executor - [warm up] executor > local
+nov.-25 19:06:22.791 [main] DEBUG n.processor.LocalPollingMonitor - Creating local task monitor for executor 'local' > cpus=16; memory=13 GB; capacity=16; pollInterval=100ms; dumpInterval=5m
+nov.-25 19:06:22.800 [main] DEBUG n.processor.TaskPollingMonitor - >>> barrier register (monitor: local)
+nov.-25 19:06:22.832 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'ALIGN': maxForks=0; fair=false; array=0
+nov.-25 19:06:22.873 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:22.873 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:22.874 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'ANNOTATE': maxForks=0; fair=false; array=0
+nov.-25 19:06:22.883 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:22.883 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:22.884 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'REPORT': maxForks=0; fair=false; array=0
+nov.-25 19:06:22.888 [main] DEBUG nextflow.Session - Process names: ANNOTATE, ALIGN, REPORT
+nov.-25 19:06:22.891 [main] DEBUG nextflow.Session - Igniting dataflow network (5)
+nov.-25 19:06:22.897 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > ALIGN
+nov.-25 19:06:22.898 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > ANNOTATE
+nov.-25 19:06:22.899 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > REPORT
+nov.-25 19:06:22.899 [PathVisitor-1] DEBUG nextflow.file.PathVisitor - files for syntax: glob; folder: data/; pattern: *.txt; options: [:]
+nov.-25 19:06:22.899 [PathVisitor-2] DEBUG nextflow.file.PathVisitor - files for syntax: glob; folder: data/; pattern: *.bed; options: [:]
+nov.-25 19:06:22.900 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Main: /home/user/runs/local-empty-channel/main.nf
+nov.-25 19:06:22.900 [main] DEBUG nextflow.script.ScriptRunner - > Awaiting termination 
+nov.-25 19:06:22.900 [main] DEBUG nextflow.Session - Session await
+nov.-25 19:06:23.177 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:23.186 [Task submitter] INFO  nextflow.Session - [4f/b18659] Submitted process > ALIGN (S1)
+nov.-25 19:06:23.215 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:23.218 [Task submitter] INFO  nextflow.Session - [aa/f600f3] Submitted process > ALIGN (S3)
+nov.-25 19:06:23.235 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:23.236 [Task submitter] INFO  nextflow.Session - [7e/b92530] Submitted process > ALIGN (S4)
+nov.-25 19:06:23.247 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 5; name: ALIGN (S1); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-empty-channel/work/4f/b18659915b5c249872441da5d920a8]
+nov.-25 19:06:23.249 [Task monitor] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'TaskFinalizer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:23.252 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:23.253 [Task submitter] INFO  nextflow.Session - [98/279f45] Submitted process > ALIGN (S2)
+nov.-25 19:06:23.258 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 3; name: ALIGN (S3); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-empty-channel/work/aa/f600f37511f555b3a59fa15f2f24d6]
+nov.-25 19:06:23.265 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:23.267 [Task submitter] INFO  nextflow.Session - [4a/40cff4] Submitted process > ALIGN (S5)
+nov.-25 19:06:23.273 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 2; name: ALIGN (S4); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-empty-channel/work/7e/b925300b4421c927fb1e5d0da5b008]
+nov.-25 19:06:23.286 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 4; name: ALIGN (S2); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-empty-channel/work/98/279f451e607cdff1460fc8c3ae7794]
+nov.-25 19:06:23.304 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 1; name: ALIGN (S5); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-empty-channel/work/4a/40cff46e2e0a250cd524f8eecdf499]
+nov.-25 19:06:23.313 [main] DEBUG nextflow.Session - Session await > all processes finished
+nov.-25 19:06:23.405 [Task monitor] DEBUG n.processor.TaskPollingMonitor - <<< barrier arrives (monitor: local) - terminating tasks monitor poll loop
+nov.-25 19:06:23.406 [main] DEBUG nextflow.Session - Session await > all barriers passed
+nov.-25 19:06:23.410 [main] DEBUG nextflow.util.ThreadPoolManager - Thread pool 'TaskFinalizer' shutdown completed (hard=false)
+nov.-25 19:06:23.423 [main] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=5; failedCount=0; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=0; succeedDuration=88ms; failedDuration=0ms; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=5; peakCpus=5; peakMemory=0; ]
+nov.-25 19:06:23.432 [main] DEBUG nextflow.cache.CacheDB - Closing CacheDB done
+nov.-25 19:06:23.456 [main] DEBUG nextflow.util.ThreadPoolManager - Thread pool 'FileTransfer' shutdown completed (hard=false)
+nov.-25 19:06:23.457 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye

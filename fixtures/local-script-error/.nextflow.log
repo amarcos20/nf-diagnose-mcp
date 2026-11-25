@@ -1,0 +1,97 @@
+nov.-25 19:06:27.986 [main] DEBUG nextflow.cli.Launcher - $> nextflow run main.nf
+nov.-25 19:06:28.093 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/user/.nextflow/plugins; core-plugins: nf-agent-pi@0.6.0,nf-agent@0.2.0,nf-amazon@3.12.1,nf-azure@1.24.3,nf-cloudcache@0.6.2,nf-codecommit@0.6.1,nf-console@1.3.1,nf-google@1.29.1,nf-k8s@1.6.2,nf-seqera@0.26.2,nf-tower@1.32.2,nf-wave@1.22.5
+nov.-25 19:06:28.117 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+nov.-25 19:06:28.118 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+nov.-25 19:06:28.121 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.14.1 in 'deployment' mode
+nov.-25 19:06:28.130 [main] DEBUG nextflow.plugin.PluginUpdater - Using local update repository: /home/user/.nextflow/plugins
+nov.-25 19:06:28.139 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+nov.-25 19:06:28.160 [main] DEBUG nextflow.config.ConfigParserFactory - Using config parser v2
+nov.-25 19:06:28.184 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+nov.-25 19:06:28.185 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+nov.-25 19:06:28.203 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/user/.nextflow/secrets/store.json
+nov.-25 19:06:28.215 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [LocalSecretsProvider] - activable => LocalSecretsProvider
+nov.-25 19:06:28.370 [main] DEBUG nextflow.Session - Session UUID: e9cf68d2-d9ba-4caf-987c-6fd78c219e23
+nov.-25 19:06:28.370 [main] DEBUG nextflow.Session - Run name: exotic_austin
+nov.-25 19:06:28.371 [main] DEBUG nextflow.Session - Executor pool size: 16
+nov.-25 19:06:28.383 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+nov.-25 19:06:28.390 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:28.423 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 26.10.5 build 14654
+  Created: 02-11-2026 17:37 UTC (17:37 WEST)
+  System: Linux 7.0.0-43-generic
+  Runtime: Groovy 4.0.33 on OpenJDK 64-Bit Server VM 21.0.13.0.3+1-1-26.04.1-Ubuntu
+  Encoding: UTF-8 (UTF-8)
+  Process: 130248@workstation [127.0.1.1]
+  CPUs: 16 - Mem: 13 GB (1.9 GB) - Swap: 4 GB (2.1 GB)
+nov.-25 19:06:28.440 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+nov.-25 19:06:28.450 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 17; maxThreads: 1000
+nov.-25 19:06:28.548 [main] DEBUG nextflow.Session - Work-dir: /home/user/runs/local-script-error/work [tmpfs]
+nov.-25 19:06:28.548 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /home/user/runs/local-script-error/bin
+nov.-25 19:06:28.563 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[K8sExecutor]
+nov.-25 19:06:28.574 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+nov.-25 19:06:28.576 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+nov.-25 19:06:28.620 [main] DEBUG nextflow.Session - Session start
+nov.-25 19:06:28.627 [main] DEBUG nextflow.script.ScriptLoaderFactory - Using script parser v2
+nov.-25 19:06:29.231 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+nov.-25 19:06:29.399 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:29.399 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:29.405 [main] DEBUG nextflow.executor.Executor - [warm up] executor > local
+nov.-25 19:06:29.413 [main] DEBUG n.processor.LocalPollingMonitor - Creating local task monitor for executor 'local' > cpus=16; memory=13 GB; capacity=16; pollInterval=100ms; dumpInterval=5m
+nov.-25 19:06:29.420 [main] DEBUG n.processor.TaskPollingMonitor - >>> barrier register (monitor: local)
+nov.-25 19:06:29.455 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'SUB:X': maxForks=0; fair=false; array=0
+nov.-25 19:06:29.528 [main] DEBUG nextflow.Session - Process names: SUB:X, X
+nov.-25 19:06:29.531 [main] DEBUG nextflow.Session - Igniting dataflow network (2)
+nov.-25 19:06:29.532 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > SUB:X
+nov.-25 19:06:29.533 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Main: /home/user/runs/local-script-error/main.nf
+  _nf_script_ac92438c142e98a6: /home/user/runs/local-script-error/modules/sub.nf
+nov.-25 19:06:29.533 [main] DEBUG nextflow.script.ScriptRunner - > Awaiting termination 
+nov.-25 19:06:29.533 [main] DEBUG nextflow.Session - Session await
+nov.-25 19:06:29.703 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:29.706 [Task submitter] INFO  nextflow.Session - [62/82030a] Submitted process > SUB:X (1)
+nov.-25 19:06:29.733 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 1; name: SUB:X (1); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-script-error/work/62/82030a0c0a2408b59ef3d68182c51a]
+nov.-25 19:06:29.734 [Task monitor] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'TaskFinalizer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:29.760 [main] DEBUG nextflow.Session - Session await > all processes finished
+nov.-25 19:06:29.755 [Actor Thread 8] ERROR nextflow.extension.OperatorImpl - @unknown
+groovy.lang.MissingMethodException: No signature of method: sun.nio.fs.UnixPath.nope() is applicable for argument types: () values: []
+Possible solutions: grep(), grep(java.lang.Object), size(), sort(), toSet(), size()
+	at org.codehaus.groovy.runtime.ScriptBytecodeAdapter.unwrap(ScriptBytecodeAdapter.java:73)
+	at org.codehaus.groovy.vmplugin.v8.IndyGuardsFiltersAndSignatures.unwrap(IndyGuardsFiltersAndSignatures.java:163)
+	at org.codehaus.groovy.vmplugin.v8.IndyInterface.fromCache(IndyInterface.java:321)
+	at _nf_script_ac92438c142e98a6$_runScript_closure2$_closure4$_closure5.doCall(_nf_script_ac92438c142e98a6:13)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.codehaus.groovy.reflection.CachedMethod.invoke(CachedMethod.java:343)
+	at groovy.lang.MetaMethod.doMethodInvoke(MetaMethod.java:328)
+	at org.codehaus.groovy.runtime.metaclass.ClosureMetaClass.invokeMethod(ClosureMetaClass.java:280)
+	at groovy.lang.MetaClassImpl.invokeMethod(MetaClassImpl.java:1009)
+	at org.codehaus.groovy.vmplugin.v8.IndyInterface.fromCache(IndyInterface.java:321)
+	at nextflow.extension.MapOp$_apply_closure1.doCall(MapOp.groovy:56)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.codehaus.groovy.reflection.CachedMethod.invoke(CachedMethod.java:343)
+	at groovy.lang.MetaMethod.doMethodInvoke(MetaMethod.java:328)
+	at org.codehaus.groovy.runtime.metaclass.ClosureMetaClass.invokeMethod(ClosureMetaClass.java:280)
+	at groovy.lang.MetaClassImpl.invokeMethod(MetaClassImpl.java:1009)
+	at groovy.lang.Closure.call(Closure.java:433)
+	at groovyx.gpars.dataflow.operator.DataflowOperatorActor.startTask(DataflowOperatorActor.java:120)
+	at groovyx.gpars.dataflow.operator.DataflowOperatorActor.onMessage(DataflowOperatorActor.java:108)
+	at groovyx.gpars.actor.impl.SDAClosure$1.call(SDAClosure.java:43)
+	at groovyx.gpars.actor.AbstractLoopingActor.runEnhancedWithoutRepliesOnMessages(AbstractLoopingActor.java:293)
+	at groovyx.gpars.actor.AbstractLoopingActor.access$400(AbstractLoopingActor.java:30)
+	at groovyx.gpars.actor.AbstractLoopingActor$1.handleMessage(AbstractLoopingActor.java:93)
+	at groovyx.gpars.util.AsyncMessagingCore.run(AsyncMessagingCore.java:132)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+nov.-25 19:06:29.794 [Actor Thread 8] DEBUG nextflow.Session - Session aborted -- Cause: No signature of method: sun.nio.fs.UnixPath.nope() is applicable for argument types: () values: []
+Possible solutions: grep(), grep(java.lang.Object), size(), sort(), toSet(), size()
+nov.-25 19:06:29.810 [Actor Thread 8] DEBUG nextflow.Session - The following nodes are still active:
+  [operator] map
+  [operator] view
+
+nov.-25 19:06:29.824 [Actor Thread 8] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=1; failedCount=0; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=0; succeedDuration=4ms; failedDuration=0ms; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=1; peakCpus=1; peakMemory=0; ]
+nov.-25 19:06:29.826 [Task monitor] DEBUG n.processor.TaskPollingMonitor - <<< barrier arrives (monitor: local) - terminating tasks monitor poll loop
+nov.-25 19:06:29.826 [main] DEBUG nextflow.Session - Session await > all barriers passed
+nov.-25 19:06:29.836 [main] DEBUG nextflow.cache.CacheDB - Closing CacheDB done
+nov.-25 19:06:29.852 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye

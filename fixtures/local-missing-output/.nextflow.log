@@ -1,0 +1,116 @@
+nov.-25 19:06:14.823 [main] DEBUG nextflow.cli.Launcher - $> nextflow run main.nf
+nov.-25 19:06:14.925 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/user/.nextflow/plugins; core-plugins: nf-agent-pi@0.6.0,nf-agent@0.2.0,nf-amazon@3.12.1,nf-azure@1.24.3,nf-cloudcache@0.6.2,nf-codecommit@0.6.1,nf-console@1.3.1,nf-google@1.29.1,nf-k8s@1.6.2,nf-seqera@0.26.2,nf-tower@1.32.2,nf-wave@1.22.5
+nov.-25 19:06:14.951 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+nov.-25 19:06:14.952 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+nov.-25 19:06:14.955 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.14.1 in 'deployment' mode
+nov.-25 19:06:14.964 [main] DEBUG nextflow.plugin.PluginUpdater - Using local update repository: /home/user/.nextflow/plugins
+nov.-25 19:06:14.972 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+nov.-25 19:06:14.995 [main] DEBUG nextflow.config.ConfigParserFactory - Using config parser v2
+nov.-25 19:06:15.023 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+nov.-25 19:06:15.024 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+nov.-25 19:06:15.041 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/user/.nextflow/secrets/store.json
+nov.-25 19:06:15.052 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [LocalSecretsProvider] - activable => LocalSecretsProvider
+nov.-25 19:06:15.188 [main] DEBUG nextflow.Session - Session UUID: 61e97620-f0fb-4206-9a5e-fcb6853bbe72
+nov.-25 19:06:15.189 [main] DEBUG nextflow.Session - Run name: elated_meninsky
+nov.-25 19:06:15.189 [main] DEBUG nextflow.Session - Executor pool size: 16
+nov.-25 19:06:15.201 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+nov.-25 19:06:15.209 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:15.236 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 26.10.5 build 14654
+  Created: 02-11-2026 17:37 UTC (17:37 WEST)
+  System: Linux 7.0.0-43-generic
+  Runtime: Groovy 4.0.33 on OpenJDK 64-Bit Server VM 21.0.13.0.3+1-1-26.04.1-Ubuntu
+  Encoding: UTF-8 (UTF-8)
+  Process: 129458@workstation [127.0.1.1]
+  CPUs: 16 - Mem: 13 GB (1.9 GB) - Swap: 4 GB (2.1 GB)
+nov.-25 19:06:15.252 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+nov.-25 19:06:15.263 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 17; maxThreads: 1000
+nov.-25 19:06:15.363 [main] DEBUG nextflow.Session - Work-dir: /home/user/runs/local-missing-output/work [tmpfs]
+nov.-25 19:06:15.364 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /home/user/runs/local-missing-output/bin
+nov.-25 19:06:15.379 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[K8sExecutor]
+nov.-25 19:06:15.389 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+nov.-25 19:06:15.392 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+nov.-25 19:06:15.432 [main] DEBUG nextflow.Session - Session start
+nov.-25 19:06:15.438 [main] DEBUG nextflow.script.ScriptLoaderFactory - Using script parser v2
+nov.-25 19:06:16.044 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+nov.-25 19:06:16.256 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:16.256 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:16.263 [main] DEBUG nextflow.executor.Executor - [warm up] executor > local
+nov.-25 19:06:16.271 [main] DEBUG n.processor.LocalPollingMonitor - Creating local task monitor for executor 'local' > cpus=16; memory=13 GB; capacity=16; pollInterval=100ms; dumpInterval=5m
+nov.-25 19:06:16.278 [main] DEBUG n.processor.TaskPollingMonitor - >>> barrier register (monitor: local)
+nov.-25 19:06:16.316 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'COUNT': maxForks=0; fair=false; array=0
+nov.-25 19:06:16.356 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: null
+nov.-25 19:06:16.356 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'local'
+nov.-25 19:06:16.357 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'MERGE': maxForks=0; fair=false; array=0
+nov.-25 19:06:16.362 [main] DEBUG nextflow.Session - Process names: MERGE, COUNT
+nov.-25 19:06:16.364 [main] DEBUG nextflow.Session - Igniting dataflow network (3)
+nov.-25 19:06:16.369 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > COUNT
+nov.-25 19:06:16.370 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > MERGE
+nov.-25 19:06:16.370 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Main: /home/user/runs/local-missing-output/main.nf
+nov.-25 19:06:16.370 [main] DEBUG nextflow.script.ScriptRunner - > Awaiting termination 
+nov.-25 19:06:16.370 [PathVisitor-1] DEBUG nextflow.file.PathVisitor - files for syntax: glob; folder: data/; pattern: *.txt; options: [:]
+nov.-25 19:06:16.370 [main] DEBUG nextflow.Session - Session await
+nov.-25 19:06:16.622 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:16.625 [Task submitter] INFO  nextflow.Session - [83/d41d94] Submitted process > COUNT (S1)
+nov.-25 19:06:16.644 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:16.645 [Task submitter] INFO  nextflow.Session - [9f/cc0e3e] Submitted process > COUNT (S3)
+nov.-25 19:06:16.658 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:16.659 [Task submitter] INFO  nextflow.Session - [b6/d1ac10] Submitted process > COUNT (S4)
+nov.-25 19:06:16.669 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:16.670 [Task submitter] INFO  nextflow.Session - [74/912bbe] Submitted process > COUNT (S2)
+nov.-25 19:06:16.680 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 5; name: COUNT (S1); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-missing-output/work/83/d41d94850ff2344e74317904014ee1]
+nov.-25 19:06:16.682 [Task submitter] DEBUG n.executor.local.LocalTaskHandler - Launch cmd line: /bin/bash -ue .command.run
+nov.-25 19:06:16.683 [Task monitor] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'TaskFinalizer' minSize=10; maxSize=48; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+nov.-25 19:06:16.684 [Task submitter] INFO  nextflow.Session - [5f/a29f65] Submitted process > COUNT (S5)
+nov.-25 19:06:16.689 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 3; name: COUNT (S3); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-missing-output/work/9f/cc0e3ea2546495226c44379a9aec94]
+nov.-25 19:06:16.702 [TaskFinalizer-2] DEBUG n.processor.TaskFileCollector - Process `COUNT (S3)` is unable to find [UnixPath]: `/home/user/runs/local-missing-output/work/9f/cc0e3ea2546495226c44379a9aec94/S3.counts.txt` (pattern: `S3.counts.txt`)
+nov.-25 19:06:16.702 [TaskFinalizer-1] DEBUG n.processor.TaskFileCollector - Process `COUNT (S1)` is unable to find [UnixPath]: `/home/user/runs/local-missing-output/work/83/d41d94850ff2344e74317904014ee1/S1.counts.txt` (pattern: `S1.counts.txt`)
+nov.-25 19:06:16.704 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 2; name: COUNT (S4); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-missing-output/work/b6/d1ac1032016f239c468a0ad4c6ee3c]
+nov.-25 19:06:16.706 [TaskFinalizer-3] DEBUG n.processor.TaskFileCollector - Process `COUNT (S4)` is unable to find [UnixPath]: `/home/user/runs/local-missing-output/work/b6/d1ac1032016f239c468a0ad4c6ee3c/S4.counts.txt` (pattern: `S4.counts.txt`)
+nov.-25 19:06:16.709 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 4; name: COUNT (S2); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-missing-output/work/74/912bbede2840ed0d49d1bb0ac518b1]
+nov.-25 19:06:16.712 [TaskFinalizer-4] DEBUG n.processor.TaskFileCollector - Process `COUNT (S2)` is unable to find [UnixPath]: `/home/user/runs/local-missing-output/work/74/912bbede2840ed0d49d1bb0ac518b1/S2.counts.txt` (pattern: `S2.counts.txt`)
+nov.-25 19:06:16.715 [TaskFinalizer-1] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=COUNT (S1); work-dir=/home/user/runs/local-missing-output/work/83/d41d94850ff2344e74317904014ee1
+  error [nextflow.exception.MissingFileException]: Missing output file(s) `S1.counts.txt` expected by process `COUNT (S1)`
+nov.-25 19:06:16.719 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[id: 1; name: COUNT (S5); status: COMPLETED; exit: 0; error: -; workDir: /home/user/runs/local-missing-output/work/5f/a29f655c04403ca658d6f5390876d2]
+nov.-25 19:06:16.721 [TaskFinalizer-5] DEBUG n.processor.TaskFileCollector - Process `COUNT (S5)` is unable to find [UnixPath]: `/home/user/runs/local-missing-output/work/5f/a29f655c04403ca658d6f5390876d2/S5.counts.txt` (pattern: `S5.counts.txt`)
+nov.-25 19:06:16.743 [TaskFinalizer-1] ERROR nextflow.processor.TaskProcessor - Error executing process > 'COUNT (S1)'
+
+Caused by:
+  Missing output file(s) `S1.counts.txt` expected by process `COUNT (S1)`
+
+
+Command executed:
+
+  wc -l < S1.txt > S1_counts.txt
+
+Command exit status:
+  0
+
+Command output:
+  (empty)
+
+Work dir:
+  /home/user/runs/local-missing-output/work/83/d41d94850ff2344e74317904014ee1
+
+Tip: view the complete command output by changing to the process work dir and entering the command `cat .command.out`
+nov.-25 19:06:16.746 [TaskFinalizer-5] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=COUNT (S5); work-dir=/home/user/runs/local-missing-output/work/5f/a29f655c04403ca658d6f5390876d2
+  error [nextflow.exception.MissingFileException]: Missing output file(s) `S5.counts.txt` expected by process `COUNT (S5)`
+nov.-25 19:06:16.747 [TaskFinalizer-4] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=COUNT (S2); work-dir=/home/user/runs/local-missing-output/work/74/912bbede2840ed0d49d1bb0ac518b1
+  error [nextflow.exception.MissingFileException]: Missing output file(s) `S2.counts.txt` expected by process `COUNT (S2)`
+nov.-25 19:06:16.747 [TaskFinalizer-3] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=COUNT (S4); work-dir=/home/user/runs/local-missing-output/work/b6/d1ac1032016f239c468a0ad4c6ee3c
+  error [nextflow.exception.MissingFileException]: Missing output file(s) `S4.counts.txt` expected by process `COUNT (S4)`
+nov.-25 19:06:16.749 [TaskFinalizer-2] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=COUNT (S3); work-dir=/home/user/runs/local-missing-output/work/9f/cc0e3ea2546495226c44379a9aec94
+  error [nextflow.exception.MissingFileException]: Missing output file(s) `S3.counts.txt` expected by process `COUNT (S3)`
+nov.-25 19:06:16.754 [TaskFinalizer-1] DEBUG nextflow.Session - Session aborted -- Cause: Missing output file(s) `S1.counts.txt` expected by process `COUNT (S1)`
+nov.-25 19:06:16.755 [main] DEBUG nextflow.Session - Session await > all processes finished
+nov.-25 19:06:16.784 [TaskFinalizer-1] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=0; failedCount=5; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=0; succeedDuration=0ms; failedDuration=35ms; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=5; peakCpus=5; peakMemory=0; ]
+nov.-25 19:06:16.790 [Task monitor] DEBUG n.processor.TaskPollingMonitor - <<< barrier arrives (monitor: local) - terminating tasks monitor poll loop
+nov.-25 19:06:16.790 [main] DEBUG nextflow.Session - Session await > all barriers passed
+nov.-25 19:06:16.836 [main] DEBUG nextflow.cache.CacheDB - Closing CacheDB done
+nov.-25 19:06:16.855 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye

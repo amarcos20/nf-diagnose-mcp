@@ -1,7 +1,9 @@
 # Fixtures
 
-Real launch directories of `nf-core/demo` 1.2.0, produced by actually running
-the pipeline. The `demo-*` runs are from a workstation (Nextflow 26.10.5,
+Real launch directories, produced by actually running a pipeline: `nf-core/demo`
+1.2.0 (`demo-*`, `slurm-*`) and small pipelines that are not nf-core
+(`local-*`, with their `main.nf`; no trace, report or `pipeline_info/`, plain
+Nextflow 26.10.5). The `demo-*` runs are from a workstation (Nextflow 26.10.5,
 Apptainer 1.4.5, local executor); the `slurm-*` runs are from an HPC cluster
 (Nextflow 25.10.4, Singularity, Slurm 23.11.8). Each has an `EXPECTED.md`
 with the true cause of the outcome and the exact command.
@@ -15,6 +17,12 @@ with the true cause of the outcome and the exact command.
 | `demo-bad-samplesheet` | samplesheet validation fails, no task runs |
 | `slurm-oom` | FASTQC exceeds `--mem`, SLURM OOM-kills it, exit 137, retried |
 | `slurm-timeout` | SEQTK_TRIM cancelled at the SLURM time limit, no exit status |
+| `local-missing-output` | command exits 0, declared output is not there |
+| `local-ignored-failure` | status OK, one sample failed and was ignored |
+| `local-empty-channel` | status OK, two of three processes never got input |
+| `local-lost-samples` | status OK, two samples dropped by a `join` |
+| `local-script-error` | error in the workflow code, no task failed |
+| `local-interrupted` | Nextflow received SIGINT |
 
 ## What is and is not committed
 
@@ -33,7 +41,7 @@ staged files and container images are not.
   `PROJECT`, `myaccount`, `node001`…, `login01`). Nothing else was edited.
 - **Absolute paths are stale.** Logs and reports refer to
   `/home/user/bioinf/nf-diagnose-mcp/fixtures/...` or
-  `/projects/PROJECT/user/...`, which will not exist on your machine. This is deliberate test coverage: a run directory that was
+  `/projects/PROJECT/user/...` or `/home/user/runs/...`, which will not exist on your machine. This is deliberate test coverage: a run directory that was
   moved or copied from a cluster has the same problem, and task directories
   then have to be located from the trace `hash` (`ab/123456` →
   `work/ab/123456*`).
