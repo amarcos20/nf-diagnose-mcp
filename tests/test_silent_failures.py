@@ -18,7 +18,8 @@ def test_missing_output_is_a_failure_although_the_command_exits_0(sb):
     assert "Missing output file(s) `S" in r.text and ".counts.txt` expected by process" in r.text
     assert "the command itself succeeded" in r.text
     # the same failure with another sample name in the message is the same failure
-    assert "4 with the same" in r.text and "different" not in r.text
+    assert "4 with the same" in r.text and "with a different" not in r.text
+    assert "failed_attempts: 5 (5 tasks)" in r.text
     assert re.search(r"wc -l < (S\d)\.txt > \1_counts\.txt", r.text)      # the name it wrote instead
 
 
@@ -51,6 +52,42 @@ def test_samples_dropped_by_a_join(sb):
     assert "2 of the 5 tags that succeeded in ALIGN have no task in ANNOTATE: S2, S4" in out
     assert "ANNOTATE(ALIGN.out.join(beds))" in out
     assert "processes_without_tasks" not in out
+
+
+def test_file_patterns_show_what_the_channels_are_made_from(copy_fixture):
+    sandbox, run = copy_fixture("local-empty-channel")
+    assert "data/*.bed: not checked" in tools.failed_tasks(sandbox, str(run))   # data/ is not committed
+    (run / "data").mkdir()
+    for i in range(1, 9):
+        (run / "data" / f"S{i}_targets.bed").write_text("")
+    out = tools.failed_tasks(sandbox, str(run))
+    assert "data/*.bed: 8 files: S1_targets.bed, S2_targets.bed, S3_targets.bed, …, S7_targets.bed, S8_targets.bed" in out
+    assert "data/*.txt: 0 files" in out
+    assert "input_file_patterns" not in tools.failed_tasks(sandbox, str(copy_fixture("demo-ok")[1]))
+
+
+def test_task_that_fails_before_it_is_submitted(copy_fixture):
+    # MODIFIED copy of a real run: REPORT fails as a real input file name collision was logged
+    sandbox, run = copy_fixture("local-lost-samples")
+    log = run / ".nextflow.log"
+    text = log.read_text()
+    cut = text.index("nov.", text.rindex("ANNOTATE (S")) - 1
+    log.write_text(text[:cut] + """
+nov.-25 19:06:27.000 [Actor Thread 8] ERROR nextflow.processor.TaskProcessor - Error executing process > 'REPORT'
+
+Caused by:
+  Process `REPORT` input file name collision -- There are multiple input files for each of the following file names: x.txt
+
+
+nov.-25 19:06:27.001 [Actor Thread 8] DEBUG nextflow.Session - Session aborted -- Cause: Process `REPORT` input file name collision -- There are multiple input files for each of the following file names: x.txt
+""")
+    out = tools.failed_tasks(sandbox, str(run))
+    assert "failed_before_submission: REPORT" in out and "failed_tasks: none that was submitted" in out
+    assert "REPORT(ANNOTATE.out.collect())" in out
+
+
+def test_brace_patterns():
+    assert tools._expand_braces("a_{1,2}.f{q,astq}") == ["a_1.fq", "a_1.fastq", "a_2.fq", "a_2.fastq"]
 
 
 def test_samples_that_come_back_later_were_not_lost(copy_fixture):

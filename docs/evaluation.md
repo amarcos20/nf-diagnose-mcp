@@ -1,12 +1,15 @@
 # Evaluation record
 
 How the tools were checked against runs whose true cause is known, what they
-got wrong, and what was changed. Last updated 2026-11-14.
+got wrong, and what was changed. Last updated 2026-11-25.
 
 The short version: on the five workstation fixtures, a diagnosis made from
 the tools alone was correct in 5 of 5 cases. Running a second pipeline
 (`nf-core/rnaseq`) and a real SLURM cluster then exposed six defects that
-the fixtures could not, all fixed since.
+the fixtures could not, all fixed since. Small pipelines that are not nf-core
+exposed wrong answers, and a comparison with an assistant without these tools
+exposed that the evidence was not reaching the model at all
+([below](#with-and-without-the-tools)); both are fixed.
 
 ## What the tools return
 
@@ -31,7 +34,7 @@ run_aborted_because: Process `NFCORE_DEMO:DEMO:FASTQC (SAMPLE2_PE)` terminated w
 failed_groups:
   - process: NFCORE_DEMO:DEMO:FASTQC
     exit: 137
-    failed_attempts: 2
+    failed_attempts: 2 (1 task)
     samples: SAMPLE2_PE
     other_attempts: 1 with the same stderr ending as the task shown
     details:
@@ -245,9 +248,79 @@ notes:
    processes with failed tasks first, then those that used the largest
    share of their request, and `max_tasks` limits it.
 
+## Pipelines that are not nf-core
+
+Small pipelines without `pipeline_info/`, so that everything has to come from
+`.nextflow.log` and `work/`. Run for real (Nextflow 26.10.5, local executor);
+seven of them are committed as `fixtures/local-*`.
+
+| Run | True outcome | Tools before | After |
+|---|---|---|---|
+| declared output not produced | every task failed, exit 0 | **wrong**: "3 completed", "failed_tasks: none" | failed, with the name declared and the files written |
+| SIGINT / SIGTERM / SIGHUP | stopped from outside | **wrong**: "0 (no task was run)" | the signal, and the tasks aborted |
+| Nextflow killed (SIGKILL) | log stops | **wrong**: no task | the tasks left unfinished |
+| `-resume` | 2 of 9 reused | **wrong**: cached tasks not counted | counted, and `compare_runs` says why the others ran |
+| SLURM run without `pipeline_info/` | 3 tasks cancelled | **wrong**: no task read from the log | read |
+| failure ignored by `errorStrategy` | status `OK`, sample missing | failure shown, not that it was ignored | status says so, also in `list_runs` |
+| join that matches nothing | status `OK`, two processes never ran | nothing | the processes, the call and the file names |
+| join that drops samples | status `OK`, samples missing | nothing | the samples and where they stop |
+| error in workflow code | no task failed | 25 lines of Java stack trace | script, line and source |
+| unknown profile | refused | status unknown, no reason | the reason |
+
+The check for lost samples was first too broad: on `nf-core/rnaseq` (a complete
+run) it reported samples that skip an optional step. A sample that appears again
+in a process that starts later is no longer reported; that run now reports none.
+
+## With and without the tools
+
+**Protocol.** 14 runs, each in a directory with a neutral name, without
+`EXPECTED.md`. Claude Sonnet, started fresh for each question from the launch
+directory, was asked whether the latest run delivered everything, and if not
+what went wrong, for which samples, why, and the fix (for the two `-resume`
+cases: why each process ran again). Two repetitions per case. "Correct" means
+that the answer contains every fact on a list written per case (failing process,
+samples, cause), checked with patterns, the mismatches by reading.
+
+| | Correct | Tokens read per answer | Time per answer | Tool calls |
+|---|---|---|---|---|
+| **10 cases used during development** | | | | |
+| no MCP: shell and file tools | 20/20 | 36,500 | 8.6 s | 2.4 |
+| MCP only, before (8e04e7d) | **0/20** | 33,500 | 11.6 s | 6.6 |
+| MCP only, evidence reaches the model again | 12/20 | 20,700 | 8.4 s | 3.8 |
+| MCP only, now | 20/20 | 13,800 | 5.5 s | 1.1 |
+| MCP and shell and file tools, now | 20/20 | 21,800 | 5.8 s | 1.1 |
+| **4 cases written afterwards** | | | | |
+| no MCP: shell and file tools | 7/8 | 40,200 | 9.3 s | 2.5 |
+| MCP only, now | 8/8 | 25,200 | 7.6 s | 2.9 |
+| MCP and shell and file tools, now | 8/8 | 29,100 | 6.6 s | 1.8 |
+
+**What it showed.**
+
+1. *The evidence was not reaching the model.* Results carried
+   `structuredContent` next to the text, and Claude Code gives the model the
+   structured content instead of the text. It saw counts, no stderr, no command,
+   no sample names. The tests read the text and passed.
+2. *Correctness is not the advantage here.* An assistant with a shell reads the
+   log, the script and the work directories and gets small cases right. The
+   difference is in what it has to read (about 40% to 60% less with the tools on
+   the first ten cases, 30% to 40% on the other four) and in what it can be
+   trusted to have checked.
+3. *Where the tools cannot see, they cost.* MCP only, on the four later cases, the
+   model tried to open input files and the script, which the tools do not give.
+   That is what the assistant's own file tools are for.
+
+**Limits of this result.** Small pipelines (up to 444 tasks), one model, two
+repetitions, and facts matched by pattern. The first ten cases are the ones the
+changes were made for. One of the four later ones (input file name collision)
+led to a further change; its answers were correct before it, and were taken again after.
+Directories held the pipeline's `main.nf`, which favours the assistant with file
+tools: on a cluster the pipeline is often elsewhere. The token counts include
+the assistant's own instructions, which differ between the rows.
+
 ## What has not been evaluated
 
-- Pipelines that are not nf-core.
+- Large pipelines that are not nf-core.
+- `compare_runs` on a `-resume` with a container change, or on a real cluster.
 - SLURM failures other than out-of-memory and time limit: node failure,
   preemption, job arrays. Other clusters' configurations.
 - Schedulers other than SLURM.

@@ -13,7 +13,7 @@ output.
 
 Status: v0.1.0. Developed and tested against real `nf-core/demo` runs on a
 workstation (local executor, Apptainer) and on one SLURM cluster
-(Singularity). See [Limitations](#limitations) for what has not been tested.
+(Singularity), and small pipelines that are not nf-core. See [Limitations](#limitations) for what has not been tested.
 
 ## Contents
 
@@ -241,6 +241,8 @@ It also reports, when the files support it:
 | `processes_without_tasks` | the run ended `OK` and a process never got any input | Which ones |
 | `samples_lost_between_processes` | the run ended `OK` and samples stop half way | Which samples, and between which processes |
 | `called_at` | with the two above | Where the workflow code calls the process, if the script is in the allowed roots |
+| `input_file_patterns` | with the two above, for workflows that look files up with a glob | How many files each pattern matches now, and some names |
+| `failed_before_submission` | a task failed while Nextflow was preparing it (e.g. input file name collision) | Which one, and where the workflow calls it |
 | `unfinished_tasks` | the log stops before some tasks end | That Nextflow is still running, or was killed |
 | `validated_files` | the run aborted on file validation (e.g. `--input`) | The first lines of the rejected file, so a misnamed samplesheet column is visible |
 | `container_environment` | the task's output complains about an environment variable and the container engine was started through `env -` | Which variables are passed on, and that one set in the launching shell does not reach the engine |

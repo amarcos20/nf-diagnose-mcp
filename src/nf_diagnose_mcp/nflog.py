@@ -44,6 +44,9 @@ _SUMMARY_KEYS = {
 }
 
 
+_GLOB = re.compile(r"^files for syntax: glob; folder: (?P<folder>.*?); pattern: (?P<pattern>.*?); options: ")
+
+
 @dataclass
 class LogRecord:
     level: str
@@ -86,6 +89,7 @@ class LogInfo:
     actions: dict[str, str] = field(default_factory=dict)      # hash -> IGNORE / RETRY
     processes: list[str] = field(default_factory=list)         # processes the workflow started
     task_order: dict[str, None] = field(default_factory=dict)  # task names, as first submitted or found cached
+    globs: list[tuple[str, str]] = field(default_factory=list)  # (folder, pattern) the workflow looked files up with
     scripts: dict[str, str] = field(default_factory=dict)      # script class -> source file
     completed: bool = False
     truncated: bool = False
@@ -232,6 +236,10 @@ def parse_log(sandbox: Sandbox, path, max_bytes: int = MAX_LOG_BYTES) -> LogInfo
         elif msg.startswith("Session aborted -- Cause: "):
             info.abort_cause = [msg.split("Cause: ", 1)[1]]
             in_abort = True
+        elif msg.startswith("files for syntax: glob; "):
+            gm = _GLOB.match(msg)
+            if gm and gm.groups() not in info.globs and len(info.globs) < 20:
+                info.globs.append((gm.group("folder"), gm.group("pattern")))
         elif msg.startswith("Started validating "):
             if len(info.validated_files) < 20:
                 info.validated_files.append(msg[len("Started validating "):].strip())

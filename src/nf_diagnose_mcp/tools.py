@@ -7,6 +7,7 @@ MCP result's ``_meta``). The plain functions return the text only.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 from collections import Counter
@@ -27,6 +28,7 @@ MAX_SHARED_SCAN = 200       # completed tasks whose .command.run is read to find
 MAX_SHARED_SHOWN = 10
 MAX_SUMMARY_GROUPS = 50
 MAX_LOST_ROWS = 8
+MAX_GLOBS = 8
 MAX_EFFECTS = 10
 
 
@@ -350,6 +352,35 @@ def _script_lines(sandbox: Sandbox, run: Run, log, lines: list[str]) -> list[dic
     return out
 
 
+def _expand_braces(pattern: str) -> list[str]:
+    m = re.search(r"\{([^{}]*)\}", pattern)
+    if not m:
+        return [pattern]
+    return [p for option in m.group(1).split(",")
+            for p in _expand_braces(pattern[:m.start()] + option + pattern[m.end():])]
+
+
+def _input_globs(sandbox: Sandbox, run: Run, log) -> list[str]:
+    """What the file patterns of the workflow match now: an empty channel often is a
+    pattern that matches nothing, and a join that fails shows in the file names."""
+    out = []
+    for folder, pattern in log.globs[:MAX_GLOBS]:
+        base = Path(folder)
+        if not base.is_absolute():
+            if run.launch_dir is None:
+                continue
+            base = run.launch_dir / folder
+        label = f"{folder.rstrip('/')}/{pattern}"
+        if "**" in pattern or "/" in pattern or not sandbox.is_dir(base):
+            out.append(f"{label}: not checked (recursive, or the folder is not on disk or outside the allowed roots)")
+            continue
+        patterns = _expand_braces(pattern)
+        names = [n for n in sandbox.listdir(base) if any(fnmatch.fnmatchcase(n, p) for p in patterns)]
+        shown = ", ".join(names if len(names) <= 6 else [*names[:3], "…", *names[-2:]])
+        out.append(f"{label}: {len(names)} files" + (f": {clip_line(shown, 250)}" if names else ""))
+    return out
+
+
 def _short_path(path: str) -> str:
     parts = path.rstrip("/").split("/")
     return path if len(parts) <= 3 else "…/" + "/".join(parts[-2:])
@@ -499,6 +530,8 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
                          "log has no error. Either the step does not apply to them, or their input was dropped on the "
                          "way (join without a matching key, filter, branch)"),
             }
+        if idle or lost:
+            out["input_file_patterns"] = _input_globs(sandbox, r, log)
         # the first process that got nothing (or too little) is where to look
         out["called_at"] = _call_sites(sandbox, r, log, [ps[0] for ps in lost.values()][:2] + idle[:2])
     unfinished = [t for t in tasks if t.status == "UNFINISHED"]
@@ -519,8 +552,16 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
 
     summary: dict = {"run": _run_summary(out), "failed_tasks": len(failed), "failed_groups": [],
                      "run_aborted": bool(log is not None and log.abort_cause)}
+    known = {t.name for t in tasks}
+    unsubmitted = [n for n in (log.process_errors if log is not None else ()) if n not in known]
+    if unsubmitted:
+        out["failed_before_submission"] = (f"{clip_line(', '.join(unsubmitted), 300)} — the error is about preparing the "
+                                           "task (its inputs or directives): no command ran and there is no work "
+                                           "directory to look at")
+        if not out.get("called_at"):
+            out["called_at"] = _call_sites(sandbox, r, log, [split_name(n)[0] for n in unsubmitted[:2]])
     if not failed:
-        out["failed_tasks"] = "none"
+        out["failed_tasks"] = "none" if not unsubmitted else "none that was submitted"
         if notes:
             out["notes"] = notes
         return _report(out, "failed_tasks", summary)
@@ -538,10 +579,11 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
     for (process, code), members in groups.items():
         members.sort(key=order)
         rep = members[-1]
+        names = {t.name for t in members}
         block: dict = {
             "process": process,
             "exit": code if code is not None else "-",
-            "failed_attempts": len(members),
+            "failed_attempts": f"{len(members)} ({len(names)} task{'s' if len(names) > 1 else ''})",
             "samples": clip_line(", ".join(dict.fromkeys(t.tag or t.hash or "?" for t in members)), 400),
             "not_run_for": _not_run_for(tasks, process),
         }
@@ -582,7 +624,7 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
     if notes:
         out["notes"] = notes
     summary["failed_groups"] = [{"process": b["process"], "exit": str(b["exit"]),
-                                 "failed_attempts": b["failed_attempts"]} for b in blocks[:MAX_SUMMARY_GROUPS]]
+                                 "failed_attempts": int(b["failed_attempts"].split()[0])} for b in blocks[:MAX_SUMMARY_GROUPS]]
     return _report(out, "failed_tasks", summary, "lower tail_lines or max_tasks")
 
 
