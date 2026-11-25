@@ -1,9 +1,11 @@
-"""Output schemas of the tools (the MCP ``outputSchema``).
+"""Shape of the machine-readable summary each tool puts in the result's ``_meta``.
 
 The text a tool returns is the evidence, written for the assistant. The
-structured content described here is a small summary of the same result for
-programs: which run, its status, what failed. It never carries file content,
-so it stays small whatever the run printed.
+summary described here is for programs: which run, its status, what failed.
+It never carries file content, so it stays small whatever the run printed.
+
+It is deliberately not an MCP ``outputSchema`` / ``structuredContent``: a client
+may then show the model the structured content only, and the evidence is lost.
 """
 from __future__ import annotations
 

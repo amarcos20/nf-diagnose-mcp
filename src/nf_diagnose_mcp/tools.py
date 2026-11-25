@@ -2,8 +2,8 @@
 
 Kept separate from the MCP wiring so they can be tested without a client.
 Each tool has a ``*_report`` function returning a :class:`Report`: the text
-the assistant reads, plus a small structured summary for programs (the MCP
-``structuredContent``). The plain functions return the text only.
+the assistant reads, plus a small structured summary for programs (sent in the
+MCP result's ``_meta``). The plain functions return the text only.
 """
 from __future__ import annotations
 

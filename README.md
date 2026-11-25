@@ -91,7 +91,7 @@ you choose.
 ## How it works
 
 The assistant calls one of four tools over stdio. Each tool reads the run's
-files through the sandbox and returns bounded text plus a small structured
+files through the sandbox and returns bounded text plus a small
 summary; nothing flows back to the disk. The server also offers one prompt
 and the exit-code explanations as resources.
 
@@ -122,7 +122,7 @@ flowchart LR
     kb[("Built-in exit-code<br/>knowledge + sources")]
 
     client -- "tool call, prompt,<br/>resource read" --> server
-    server -- "text + structuredContent,<br/>or isError" --> client
+    server -- "text + summary in _meta,<br/>or isError" --> client
     server -. "roots/list (only if no<br/>roots on the command line)" .-> client
     lr & ft & tr --> sb
     ee & rs --> kb
@@ -146,7 +146,7 @@ Inside the package, every module that needs a file goes through
 ```mermaid
 flowchart TD
     server["server.py<br/>MCP wiring, roots, prompt,<br/>resources, CLI"] --> tools["tools.py<br/>the four tools"]
-    server --> schema["schema.py<br/>output schemas"]
+    server --> schema["schema.py<br/>summary schemas"]
     server --> sandbox
 
     tools --> runs["runs.py<br/>find runs, match trace/report"]
@@ -167,12 +167,13 @@ flowchart TD
 ## Tools
 
 All four tools are read-only and return plain, YAML-like text for the
-assistant. Each also returns `structuredContent`, a small summary that
-matches the tool's `outputSchema` (see
-[schema.py](src/nf_diagnose_mcp/schema.py)): the run, its status, the
-failed groups or counts, and `truncated` when the text was cut. The summary
-never carries file content. The text is the evidence, not a JSON copy of the
-summary. A tool that cannot run (a path outside the roots, an exit code
+assistant. The text is the evidence. Each result also carries a small summary
+for programs in `_meta["nf-diagnose/summary"]` (see
+[schema.py](src/nf_diagnose_mcp/schema.py)): the run, its status, the failed
+groups or counts, and `truncated` when the text was cut. It never carries file
+content. It is not sent as `structuredContent` because some clients (Claude
+Code among them) then give the model the summary *instead of* the text.
+A tool that cannot run (a path outside the roots, an exit code
 outside 0–255) returns a one-line error with `isError: true`.
 
 The intended
@@ -370,7 +371,7 @@ The code is in [src/nf_diagnose_mcp/](src/nf_diagnose_mcp/):
 | Module | Role |
 |---|---|
 | `server.py` | MCP wiring: tools, roots, prompt, resources, the command-line entry point |
-| `schema.py` | Output schemas of the tools' structured content |
+| `schema.py` | Shape of the summary each tool puts in `_meta` |
 | `tools.py` | The four tools as plain functions returning bounded text |
 | `runs.py` | Finding runs and matching trace/report files to them |
 | `nflog.py` | Parser for `.nextflow.log` |

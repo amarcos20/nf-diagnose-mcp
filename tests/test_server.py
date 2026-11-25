@@ -6,6 +6,8 @@ from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
 
 from conftest import FIXTURES
+from nf_diagnose_mcp import schema
+from nf_diagnose_mcp.server import SUMMARY_KEY
 
 TOOLS = {"list_runs", "failed_tasks", "explain_exit_code", "task_resources"}
 
@@ -33,7 +35,7 @@ def call_all(calls, **kwargs):
     return run(work, **kwargs)
 
 
-def test_tools_are_listed_read_only_with_output_schema():
+def test_tools_are_listed_read_only():
     async def work(session):
         return (await session.list_tools()).tools
     tools = run(work)
@@ -41,8 +43,20 @@ def test_tools_are_listed_read_only_with_output_schema():
     for tool in tools:
         assert tool.description and tool.annotations.readOnlyHint is True
         assert tool.annotations.destructiveHint is False
-        assert "truncated" in tool.outputSchema["properties"]
-        assert "result" not in tool.outputSchema["properties"]     # not the SDK's generic string wrapper
+
+
+def test_the_evidence_is_what_the_model_gets():
+    """Claude Code gives the model structuredContent instead of the text when a result
+    has both, which hid every piece of evidence. So: text only, and no outputSchema
+    (which would oblige the server to send structured content)."""
+    async def work(session):
+        return ((await session.list_tools()).tools,
+                [await session.call_tool(name, args) for name, args in (
+                    ("list_runs", {}), ("failed_tasks", {"run": "demo-oom"}),
+                    ("explain_exit_code", {"code": "137"}), ("task_resources", {"run": "demo-ok"}))])
+    tools, results = run(work)
+    assert all(t.outputSchema is None for t in tools)
+    assert all(r.structuredContent is None and r.content[0].text for r in results)
 
 
 def test_calls_over_stdio():
@@ -60,17 +74,20 @@ def test_calls_over_stdio():
     assert "max peak_rss 869 MB" in texts[3]
 
 
-def test_structured_content_summarises_the_result():
-    runs, oom, code, res = (r.structuredContent for r in call_all([
+def test_summary_for_programs_is_in_meta_and_matches_its_schema():
+    runs, oom, code, res = (r.meta[SUMMARY_KEY] for r in call_all([
         ("list_runs", {"limit": 3}),
         ("failed_tasks", {"run": "demo-oom"}),
         ("explain_exit_code", {"code": "137"}),
         ("task_resources", {"run": "demo-ok"}),
     ]))
+    for model, summary in ((schema.ListRunsOutput, runs), (schema.FailedTasksOutput, oom),
+                           (schema.ExitCodeOutput, code), (schema.TaskResourcesOutput, res)):
+        model.model_validate(summary)
     assert runs["runs_found"] == 7 and len(runs["runs"]) == 3 and runs["truncated"] is False
     assert oom["failed_tasks"] >= 1 and oom["failed_groups"][0]["exit"] == "137"
-    assert oom["run"]["status"].startswith("FAILED") or oom["run"]["status"].startswith("ERR")
-    assert code == {"exit_code": "137", "signal": "SIGKILL", "meaning": code["meaning"], "truncated": False}
+    assert oom["run"]["status"].startswith("ERR")
+    assert code["signal"] == "SIGKILL"
     assert res["killed_by_signal"] == 0 and res["threshold"] == 0.8
 
 

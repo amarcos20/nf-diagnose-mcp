@@ -13,7 +13,6 @@ import sys
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated
 from urllib.parse import unquote, urlparse
 
 import anyio
@@ -24,7 +23,6 @@ from mcp.types import (CallToolResult, ClientCapabilities, RootsCapability, Text
 
 from . import __version__, exit_codes, tools
 from .sandbox import Sandbox, SandboxError
-from .schema import ExitCodeOutput, FailedTasksOutput, ListRunsOutput, TaskResourcesOutput
 
 INSTRUCTIONS = """\
 Diagnose Nextflow / nf-core runs that failed (or look wrong) from the files the run left on disk:
@@ -81,9 +79,15 @@ async def _sandbox(ctx: Context) -> Sandbox:
     return Sandbox(dirs)
 
 
+SUMMARY_KEY = "nf-diagnose/summary"
+
+
 def _result(report: tools.Report) -> CallToolResult:
+    """The text is what the model must read. The summary goes in ``_meta``, not in
+    ``structuredContent``: clients may give the model the structured content *instead
+    of* the text (Claude Code does), which would hide all the evidence."""
     return CallToolResult(content=[TextContent(type="text", text=report.text)],
-                          structuredContent=report.summary)
+                          _meta={SUMMARY_KEY: report.summary})
 
 
 async def _run(ctx: Context | None, name: str, call: Callable[..., tools.Report]) -> CallToolResult:
@@ -114,7 +118,7 @@ def create_server(config: Config) -> FastMCP:
     # -- tools -------------------------------------------------------------
 
     @mcp.tool(annotations=_READ_ONLY)
-    async def list_runs(ctx: Context, root: str = "", limit: int = 20) -> Annotated[CallToolResult, ListRunsOutput]:
+    async def list_runs(ctx: Context, root: str = "", limit: int = 20) -> CallToolResult:
         """List Nextflow runs found under a directory (default: the first allowed root).
 
         Finds launch directories via .nextflow/history and .nextflow.log*, and output
@@ -130,7 +134,7 @@ def create_server(config: Config) -> FastMCP:
 
     @mcp.tool(annotations=_READ_ONLY)
     async def failed_tasks(ctx: Context, run: str, run_name: str = "", tail_lines: int = 40,
-                           max_tasks: int = 5) -> Annotated[CallToolResult, FailedTasksOutput]:
+                           max_tasks: int = 5) -> CallToolResult:
         """Show why a run failed: failed tasks with their evidence, or the run-level error.
 
         For each failed task (grouped by process and exit status; identical failures are
@@ -149,7 +153,7 @@ def create_server(config: Config) -> FastMCP:
             sb, run, run_name or None, tail_lines, max_tasks))
 
     @mcp.tool(annotations=_READ_ONLY)
-    async def explain_exit_code(code: str, executor: str = "local") -> Annotated[CallToolResult, ExitCodeOutput]:
+    async def explain_exit_code(code: str, executor: str = "local") -> CallToolResult:
         """Explain a task exit status: meaning, likely causes, what to check, typical fix.
 
         Based only on documentation (Bash, signal(7), Nextflow, nf-core, Slurm), each
@@ -163,7 +167,7 @@ def create_server(config: Config) -> FastMCP:
 
     @mcp.tool(annotations=_READ_ONLY)
     async def task_resources(ctx: Context, run: str, run_name: str = "", threshold: float = 0.8,
-                             max_tasks: int = 15) -> Annotated[CallToolResult, TaskResourcesOutput]:
+                             max_tasks: int = 15) -> CallToolResult:
         """Requested vs. used memory/time: tasks killed by a signal, tasks near their limit,
         and a per-process summary (max peak_rss and realtime against the request),
         processes with failed tasks first, then those closest to their request.
