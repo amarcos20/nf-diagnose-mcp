@@ -4,6 +4,8 @@ from nf_diagnose_mcp.sandbox import Sandbox, SandboxError
 
 import pytest
 
+from conftest import N_RUNS
+
 EXPECTED_STATUS = {
     "demo-ok": "OK",
     "demo-oom": "ERR",
@@ -12,6 +14,12 @@ EXPECTED_STATUS = {
     "demo-bad-samplesheet": "FAILED",
     "slurm-oom": "ERR",
     "slurm-timeout": "ERR",
+    "local-missing-output": "ERR",
+    "local-ignored-failure": "OK",
+    "local-empty-channel": "OK",
+    "local-lost-samples": "OK",
+    "local-script-error": "ERR",
+    "local-interrupted": "ERR",
 }
 
 
@@ -22,8 +30,12 @@ def test_discover_finds_every_fixture(sb, fixtures):
     assert set(by_dir) == set(EXPECTED_STATUS)
     for name, run in by_dir.items():
         assert effective_status(sb, run)[0] == EXPECTED_STATUS[name], name
+        assert run.log_path is not None
+        if name.startswith("local-"):       # not nf-core: no pipeline_info/
+            assert run.pipeline == "main.nf" and run.trace_path is None
+            continue
         assert run.pipeline == "nf-core/demo"
-        assert run.log_path is not None and run.trace_path is not None and run.report_path is not None
+        assert run.trace_path is not None and run.report_path is not None
         assert run.outdir == run.launch_dir / "results"
 
 
@@ -37,7 +49,7 @@ def test_validation_failure_is_not_trusted_from_history(sb, fixtures):
 
 def test_list_runs_output(sb):
     out = tools.list_runs(sb)
-    assert "runs_found: 7" in out
+    assert f"runs_found: {N_RUNS}" in out
     assert "name: high_raman" in out and "tasks: 4 completed, 4 failed, 2 aborted" in out
     assert "version: 1.2.0 revision 671a0726cb" in out and "nextflow: 26.10.5" in out
     assert "status: FAILED (history has no status" in out

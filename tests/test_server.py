@@ -5,7 +5,7 @@ import sys
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
 
-from conftest import FIXTURES
+from conftest import FIXTURES, N_RUNS
 from nf_diagnose_mcp import schema
 from nf_diagnose_mcp.server import SUMMARY_KEY
 
@@ -68,7 +68,7 @@ def test_calls_over_stdio():
     ])
     assert not any(r.isError for r in results)
     texts = [r.content[0].text for r in results]
-    assert "runs_found: 7" in texts[0]
+    assert f"runs_found: {N_RUNS}" in texts[0]
     assert "exit: 137" in texts[1] and "--memory 200M" in texts[1]
     assert "SIGKILL" in texts[2]
     assert "max peak_rss 869 MB" in texts[3]
@@ -84,7 +84,7 @@ def test_summary_for_programs_is_in_meta_and_matches_its_schema():
     for model, summary in ((schema.ListRunsOutput, runs), (schema.FailedTasksOutput, oom),
                            (schema.ExitCodeOutput, code), (schema.TaskResourcesOutput, res)):
         model.model_validate(summary)
-    assert runs["runs_found"] == 7 and len(runs["runs"]) == 3 and runs["truncated"] is False
+    assert runs["runs_found"] == N_RUNS and len(runs["runs"]) == 3 and runs["truncated"] is False
     assert oom["failed_tasks"] >= 1 and oom["failed_groups"][0]["exit"] == "137"
     assert oom["run"]["status"].startswith("ERR")
     assert code["signal"] == "SIGKILL"
@@ -110,13 +110,13 @@ def test_errors_are_tool_errors_without_tracebacks():
 def test_roots_come_from_the_client_when_none_are_given(tmp_path):
     results = call_all([("list_runs", {}), ("failed_tasks", {"run": str(tmp_path)})],
                        server_args=(), cwd=str(tmp_path), roots=[FIXTURES.as_uri()])
-    assert "runs_found: 7" in results[0].content[0].text
+    assert f"runs_found: {N_RUNS}" in results[0].content[0].text
     assert results[1].isError and "outside the allowed roots" in results[1].content[0].text
 
 
 def test_command_line_roots_take_precedence_over_the_client(tmp_path):
     results = call_all([("list_runs", {})], roots=[tmp_path.as_uri()])
-    assert "runs_found: 7" in results[0].content[0].text
+    assert f"runs_found: {N_RUNS}" in results[0].content[0].text
 
 
 def test_client_roots_without_a_local_directory_are_refused(tmp_path):
@@ -127,7 +127,7 @@ def test_client_roots_without_a_local_directory_are_refused(tmp_path):
 
 def test_current_directory_when_the_client_has_no_roots():
     results = call_all([("list_runs", {})], server_args=(), cwd=str(FIXTURES))
-    assert "runs_found: 7" in results[0].content[0].text
+    assert f"runs_found: {N_RUNS}" in results[0].content[0].text
 
 
 def test_prompt_and_resources():

@@ -187,6 +187,9 @@ def test_failed_process_that_ran_for_fewer_samples_names_the_missing_ones(copy_f
     trace = next(run.glob("results/pipeline_info/execution_trace_*.txt"))
     trace.write_text("".join(l for l in trace.read_text().splitlines(keepends=True)
                              if "FASTQC (SAMPLE3_SE)" not in l))
+    log = run / ".nextflow.log"
+    log.write_text("".join(l for l in log.read_text().splitlines(keepends=True)
+                           if "FASTQC (SAMPLE3_SE)" not in l))
     out = tools.failed_tasks(sandbox, str(run))
     assert "not_run_for: SAMPLE3_SE — other processes have tasks with these tags (e.g. NFCORE_DEMO:DEMO:SEQTK_TRIM)" in out
     assert "heuristic" in out

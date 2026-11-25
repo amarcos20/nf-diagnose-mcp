@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .nflog import LogInfo, parse_log
+from .nflog import LogInfo, parse_log, tail_stats
 from .sandbox import Sandbox, SandboxError
 
 SKIP_DIRS = {"work", "node_modules", "__pycache__", "singularity", "conda", "site-packages"}
@@ -51,6 +51,7 @@ class Run:
     versions_path: Path | None = None
     head: LogInfo | None = field(default=None, repr=False)   # first 256 KB of the log
     _log: LogInfo | None = field(default=None, repr=False)
+    _stats: dict[str, int] | None = field(default=None, repr=False)
 
     def log(self, sandbox: Sandbox) -> LogInfo | None:
         if self._log is None and self.log_path is not None:
@@ -59,6 +60,27 @@ class Run:
             except SandboxError:
                 self._log = None
         return self._log
+
+    def locate_file(self, sandbox: Sandbox, recorded: str) -> Path | None:
+        """A file named by its absolute path in the log, even if the launch directory
+        was moved or copied since (the default work dir says where it used to be)."""
+        candidates = [Path(recorded)]
+        log = self.log(sandbox)
+        if log is not None and log.work_dir and self.launch_dir is not None:
+            try:
+                candidates.append(self.launch_dir / Path(recorded).relative_to(Path(log.work_dir).parent))
+            except ValueError:
+                pass
+        for path in candidates:
+            if sandbox.is_file(path):
+                return sandbox.resolve(path)
+        return None
+
+    def final_stats(self, sandbox: Sandbox) -> dict[str, int]:
+        """Task counters at the end of the run, read from the end of the log only."""
+        if self._stats is None:
+            self._stats = tail_stats(sandbox, self.log_path) if self.log_path is not None else {}
+        return self._stats
 
     @property
     def pipeline(self) -> str | None:
@@ -370,7 +392,8 @@ def effective_status(sandbox: Sandbox, run: Run) -> tuple[str, str | None]:
     runs that abort during parameter validation are recorded there as '-'."""
     hist = run.history_status
     if hist == "OK":
-        return "OK", None
+        ignored = run.final_stats(sandbox).get("ignoredCount", 0)
+        return "OK", (f"but {ignored} task failure(s) were ignored, so results are missing" if ignored else None)
     if hist == "ERR":
         return "ERR", None
     log = run.log(sandbox)
@@ -383,6 +406,18 @@ def effective_status(sandbox: Sandbox, run: Run) -> tuple[str, str | None]:
     if log.completed:
         return "OK", "history has no status; the log ends normally"
     return "UNKNOWN", "no status in history and the log has no end marker: still running, or killed"
+
+
+def task_counts(sandbox: Sandbox, run: Run) -> Counter:
+    """Tasks by status: from the trace, or else from the counters at the end of the log."""
+    counts = task_counts_from_trace(sandbox, run)
+    if not counts:
+        stats = run.final_stats(sandbox)
+        for key, status in (("succeededCount", "COMPLETED"), ("cachedCount", "CACHED"),
+                            ("failedCount", "FAILED"), ("abortedCount", "ABORTED")):
+            if stats.get(key):
+                counts[status] = stats[key]
+    return counts
 
 
 def task_counts_from_trace(sandbox: Sandbox, run: Run) -> Counter:

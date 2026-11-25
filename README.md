@@ -200,7 +200,7 @@ no status there, and is reported as `FAILED` from the errors in its log.
 
 ### `failed_tasks`
 
-The main tool: why a run failed.
+The main tool: why a run failed, or what is missing from one that did not.
 
 | Argument | Default | Meaning |
 |---|---|---|
@@ -231,19 +231,29 @@ It also reports, when the files support it:
 | Section | Shown when | What it says |
 |---|---|---|
 | `run_aborted_because`, `log_errors` | always, if present | What Nextflow says ended the run |
+| `pipeline_script_location` | an error happened in the workflow code | The script and line, found in the Java stack trace, with the source lines |
+| `run_stopped_by_signal` | Nextflow itself was signalled (Ctrl-C, closed terminal, `kill`) | Which signal, and that the tasks killed with it are not the cause |
+| `ignored_failures` | tasks failed under `errorStrategy 'ignore'` | How many: the run can be `OK` without their results |
+| `processes_without_tasks` | the run ended `OK` and a process never got any input | Which ones |
+| `samples_lost_between_processes` | the run ended `OK` and samples stop half way | Which samples, and between which processes |
+| `called_at` | with the two above | Where the workflow code calls the process, if the script is in the allowed roots |
+| `unfinished_tasks` | the log stops before some tasks end | That Nextflow is still running, or was killed |
 | `validated_files` | the run aborted on file validation (e.g. `--input`) | The first lines of the rejected file, so a misnamed samplesheet column is visible |
 | `container_environment` | the task's output complains about an environment variable and the container engine was started through `env -` | Which variables are passed on, and that one set in the launching shell does not reach the engine |
 | `not_run_for` | other processes ran for samples the failed process did not | Which samples are missing |
+| `files_in_workdir` (per task) | the command succeeded and a declared output is missing | What the task wrote instead |
 | `never_submitted` | the log records pending tasks when the run stopped | How many tasks never started (their names are not recorded anywhere) |
 | `completed_tasks_with_same_inputs` | the failed task's output looks like an input-data problem (truncated, corrupt, …) | Completed tasks that were given the same files, whose outputs should not be trusted |
 | `aborted_tasks` | tasks were killed by Nextflow when the run stopped | That these are not failures of their own |
 
-Three of these are heuristics and say so in the output: `not_run_for`
-compares task tags, `completed_tasks_with_same_inputs` matches words in the
+Four of these are heuristics and say so in the output: `not_run_for` and
+`samples_lost_between_processes` compare task tags (a sample that appears again
+in a later process is not reported as lost), `completed_tasks_with_same_inputs` matches words in the
 task's output literally, and `container_environment` looks for a variable
 name next to "not set" or similar.
 
-When no task failed, the tool returns the errors from `.nextflow.log`
+It is also the tool for a run that ended `OK` but whose results look
+incomplete. When no task failed, it returns the errors from `.nextflow.log`
 instead, which is where validation and configuration errors are recorded.
 
 ### `explain_exit_code`
@@ -346,12 +356,15 @@ Outputs are truncated on purpose, and every truncation is marked in the text.
 - **The tools do not query the scheduler.** They never run `sacct` or
   `squeue`. What SLURM wrote into `.command.log` is shown; the job state,
   real elapsed time and `MaxRSS` are only in the scheduler's accounting.
-- **Committed runs use one pipeline.** The fixtures are `nf-core/demo` 1.2.0
-  (Nextflow 26.10.5 with Apptainer locally, Nextflow 25.10.4 with Singularity
-  on SLURM). `nf-core/rnaseq` 3.28.0 was run and diagnosed during
-  development but is not committed. Pipelines that are not nf-core may not
-  write `pipeline_info/`; the tools then fall back to the log, which has no
+- **Few pipelines.** The committed runs are `nf-core/demo` 1.2.0 (Nextflow
+  26.10.5 with Apptainer locally, Nextflow 25.10.4 with Singularity on SLURM)
+  and small pipelines written for this repository. `nf-core/rnaseq` 3.28.0 was
+  run and diagnosed during development but is not committed. Pipelines that do
+  not write `pipeline_info/` are read from `.nextflow.log`, which has no
   resource usage.
+- **Lost samples are found by tag.** Processes without a `tag`, or tagged
+  differently from the step before, cannot be compared; and a sample that skips
+  a step but appears in a process that starts later is never reported.
 - **It reports evidence, not a verdict.** The tools show what the files say
   and where it comes from. Naming the cause is left to the reader.
 - **Cleaned work directories.** If `work/` was removed, only the trace,

@@ -76,6 +76,7 @@ class Task:
     error_action: str | None = None
     queue: str | None = None
     source: str = ""
+    error: str | None = None            # what Nextflow said about this task's failure
 
     @property
     def failed(self) -> bool:
@@ -176,26 +177,49 @@ def tasks_from_trace(sandbox: Sandbox, path: Path) -> list[Task] | None:
         return None
 
 
+def short_hash(workdir: str | None) -> str | None:
+    """'/x/work/ab/123456789' -> 'ab/123456'"""
+    parts = Path(workdir).parts if workdir else ()
+    return f"{parts[-2]}/{parts[-1][:6]}" if len(parts) >= 2 else None
+
+
 def tasks_from_log(sandbox: Sandbox, run: Run) -> list[Task]:
     log = run.log(sandbox)
     if log is None:
         return []
     tasks = []
+    seen: set[str | None] = set()
     for row in log.tasks.values():
         exit_code = _exit(row.get("exit"))
         status = row.get("status")
-        # the handler status is COMPLETED even when the command failed
-        if status == "COMPLETED" and exit_code not in (None, 0):
+        workdir = row.get("workdir")
+        error = log.task_errors.get(workdir or "")
+        # the handler status is COMPLETED even when the command failed, or when it
+        # succeeded and Nextflow then failed the task (a declared output is missing)
+        if status == "COMPLETED" and (exit_code not in (None, 0) or error is not None):
             status = "FAILED"
         process, tag = split_name(row["name"])
-        workdir = row.get("workdir")
-        parts = Path(workdir).parts if workdir else ()
+        hash_ = short_hash(workdir)
+        seen.add(hash_)
         tasks.append(Task(
             task_id=row["id"], name=row["name"], process=process, tag=tag, status=status,
-            exit=exit_code, workdir=workdir,
-            hash=f"{parts[-2]}/{parts[-1][:6]}" if len(parts) >= 2 else None,
-            source="nextflow_log",
+            exit=exit_code, workdir=workdir, hash=hash_, native_id=_clean(row.get("job_id")),
+            error_action=log.actions.get(hash_ or ""), source="nextflow_log",
         ))
+    for hash_, name in log.cached.items():
+        process, tag = split_name(name)
+        if hash_ not in seen:
+            seen.add(hash_)
+            tasks.append(Task(task_id="?", name=name, process=process, tag=tag, status="CACHED",
+                              hash=None if hash_.startswith("skipping:") else hash_, source="nextflow_log"))
+    # submitted, but the log never says they ended: the run was stopped under them
+    unfinished = "ABORTED" if log.completed or log.abort_cause else "UNFINISHED"
+    for hash_, name in log.submitted.items():
+        process, tag = split_name(name)
+        if hash_ not in seen:
+            seen.add(hash_)
+            tasks.append(Task(task_id="?", name=name, process=process, tag=tag, status=unfinished,
+                              hash=hash_, source="nextflow_log"))
     return tasks
 
 
@@ -223,10 +247,24 @@ def load_tasks(sandbox: Sandbox, run: Run) -> tuple[list[Task], list[str]]:
             notes.append("tasks from .nextflow.log only (no trace/report matched this run): "
                          "no resource usage available")
     elif log_tasks:
-        by_id = {t.task_id: t for t in log_tasks}
+        by_id = {t.task_id: t for t in log_tasks if t.task_id != "?"}
         for t in tasks:
             if t.workdir is None and t.task_id in by_id:
                 t.workdir = by_id[t.task_id].workdir
+        # Nextflow adds a task to the trace when it ends, so a run killed half way has
+        # tasks that only the log knows about
+        known = {t.hash for t in tasks} | {short_hash(t.workdir) for t in tasks}
+        extra = [t for t in log_tasks if t.hash is not None and t.hash not in known]
+        if extra:
+            tasks = tasks + extra
+            notes.append(f"{len(extra)} task(s) are in .nextflow.log but not in the trace/report")
+    log = run.log(sandbox)
+    if log is not None and tasks:
+        errors = {short_hash(d): text for d, (_, text) in log.task_errors.items()}
+        for t in tasks:
+            if t.failed:
+                t.error = errors.get(t.hash)
+                t.error_action = t.error_action or log.actions.get(t.hash or "")
     # attempts are not in the default trace: derive them from task order
     if tasks and all(t.attempt is None for t in tasks):
         seen: dict[str, int] = {}
@@ -399,6 +437,15 @@ def staged_sources(sandbox: Sandbox, workdir: Path, limit: int = 500) -> list[st
     return sources
 
 
+def workdir_files(sandbox: Sandbox, workdir: Path, limit: int = 30) -> str:
+    """What the task left in its directory, to compare with the outputs it declared."""
+    names = [n for n in sandbox.listdir(workdir) if not n.startswith(".")]
+    if not names:
+        return "none besides .command.* (nothing was written here, or the directory was cleaned or only partly copied)"
+    shown = ", ".join(n + (" (staged input)" if (workdir / n).is_symlink() else "") for n in names[:limit])
+    return clip_line(shown, 600) + (f" …[{len(names) - limit} more]" if len(names) > limit else "")
+
+
 def input_problem_hint(lines: list[str]) -> str | None:
     """The words in a task's output that make it look like an input-data problem."""
     for line in lines:
@@ -456,6 +503,9 @@ def collect_evidence(sandbox: Sandbox, run: Run, task: Task, tail_lines: int) ->
     # .command.log = stdout+stderr as captured by the wrapper, plus anything the
     # scheduler appended (e.g. slurmstepd messages). Show only what .command.err
     # did not already show.
+    if task.failed and task.exit == 0:
+        ev["files_in_workdir"] = workdir_files(sandbox, workdir)
+
     log = tail_file(sandbox, workdir / ".command.log", tail_lines)
     log_lines: list[str] = []
     if log is not None:

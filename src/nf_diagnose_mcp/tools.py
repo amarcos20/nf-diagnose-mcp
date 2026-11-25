@@ -13,17 +13,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import exit_codes, resources
+from .nflog import java_frame, script_locations
 from .runs import (Run, discover, effective_status, option_from_command, resolve_run,
-                   task_counts_from_trace)
+                   task_counts)
 from .sandbox import Sandbox, SandboxError
 from .tasks import (Task, collect_evidence, input_problem_hint, load_tasks, locate_workdir, tail_file,
-                    staged_sources)
+                    split_name, staged_sources)
 from .textutil import MAX_CHARS, cap, clip_line, clip_lines, fmt_bytes, fmt_ms, render
 
 MAX_COMPARE_PER_GROUP = 50
 MAX_SHARED_SCAN = 200       # completed tasks whose .command.run is read to find shared inputs
 MAX_SHARED_SHOWN = 10
 MAX_SUMMARY_GROUPS = 50
+MAX_LOST_ROWS = 8
 
 
 class InvalidArgument(ValueError):
@@ -75,7 +77,7 @@ def _run_header(sandbox: Sandbox, run: Run) -> dict:
 def _counts_text(counts: Counter) -> str | None:
     if not counts:
         return None
-    order = ["COMPLETED", "CACHED", "FAILED", "ABORTED"]
+    order = ["COMPLETED", "CACHED", "FAILED", "ABORTED", "UNFINISHED"]
     keys = [k for k in order if k in counts] + sorted(k for k in counts if k not in order)
     return ", ".join(f"{counts[k]} {k.lower()}" for k in keys)
 
@@ -104,7 +106,7 @@ def list_runs_report(sandbox: Sandbox, root: str | None = None, limit: int = 20)
     rows = []
     for run in reversed(shown):
         row = _run_header(sandbox, run)
-        row["tasks"] = _counts_text(task_counts_from_trace(sandbox, run)) or ("0" if run.trace_path else None)
+        row["tasks"] = _counts_text(task_counts(sandbox, run)) or ("0" if run.trace_path else None)
         if run.command:
             row["command"] = clip_line(run.command, 200)
         if run.launch_dir is not None and run.trace_path is None:
@@ -186,8 +188,10 @@ def _signature(sandbox: Sandbox, run: Run, task: Task) -> tuple[str, str] | None
     else:
         return None
     text = "\n".join(tail[0])
+    if task.exit == 0 and task.error:       # the command succeeded: its output says nothing about the failure
+        text += "\n" + task.error
     if task.tag:
-        text = text.replace(task.tag, "<TAG>")
+        text = re.sub(rf"(?<![A-Za-z0-9]){re.escape(task.tag)}(?![A-Za-z0-9])", "<TAG>", text)
     text = re.sub(r"/\S+", "<PATH>", text)
     return label, re.sub(r"\d+", "N", text)
 
@@ -216,6 +220,132 @@ def _not_run_for(tasks: list[Task], process: str | None) -> str | None:
     return (clip_line(", ".join(missing), 300)
             + f" — other processes have tasks with these tags (e.g. {example}) and this one has none: never "
               "submitted because the run was stopping, or not applicable to them (heuristic: compares task tags)")
+
+
+def _process_order(log) -> dict[str, int]:
+    """Process -> position of its first task, in the order the log mentions them."""
+    order: dict[str, int] = {}
+    for name in log.task_order:
+        order.setdefault(split_name(name)[0], len(order))
+    return order
+
+
+def _lost_samples(log, tasks: list[Task]) -> dict[tuple[str, tuple[str, ...]], list[str]]:
+    """(process, tags that succeeded in it) -> later processes that have no task for those tags.
+
+    For runs that were not aborted: there, a missing task means its input never
+    arrived (dropped by join, filter, combine...), and nothing in the log says so.
+    A tag that comes back in a process that starts later still skipped a step that
+    does not apply to it, so it is not reported.
+    """
+    order = _process_order(log)
+    ok: dict[str, set[str]] = {}
+    any_: dict[str, set[str]] = {}
+    for t in tasks:
+        if t.process in order and t.tag:
+            any_.setdefault(t.process, set()).add(t.tag)
+            if not t.failed and t.status in ("COMPLETED", "CACHED"):
+                ok.setdefault(t.process, set()).add(t.tag)
+    rows: dict[tuple[str, tuple[str, ...]], list[str]] = {}
+    for process in sorted(any_, key=order.__getitem__):
+        own = any_[process]
+        later = set().union(*(any_[p] for p in any_ if order[p] > order[process]))
+        sources = [p for p in ok if order[p] < order[process] and ok[p] > own]
+        if not sources:
+            continue
+        # the process with the fewest extra tags, i.e. most probably the one just before
+        source = min(sources, key=lambda p: (len(ok[p]), -order[p]))
+        missing = ok[source] - own - later
+        if missing:
+            rows.setdefault((source, tuple(sorted(missing))), []).append(process)
+    return rows
+
+
+def _lost_rows(lost: dict[tuple[str, tuple[str, ...]], list[str]], tasks: list[Task]) -> list[str]:
+    out = []
+    for (source, missing), processes in list(lost.items())[:MAX_LOST_ROWS]:
+        n = len({t.tag for t in tasks if t.process == source and not t.failed})
+        out.append(f"{len(missing)} of the {n} tags that succeeded in {source} have no task in "
+                   f"{clip_line(', '.join(processes), 200)}: {clip_line(', '.join(missing), 300)}")
+    if len(lost) > MAX_LOST_ROWS:
+        out.append(f"…[{len(lost) - MAX_LOST_ROWS} more]")
+    return out
+
+
+def _call_sites(sandbox: Sandbox, run: Run, log, processes: list[str], limit: int = 3) -> list[str]:
+    """Where the workflow code calls these processes, with the lines above the call
+    (the channel it is given is usually built there). Only scripts in the allowed roots."""
+    names = list(dict.fromkeys(p.rsplit(":", 1)[-1] for p in processes))
+    call = re.compile(rf"(?<![\w.])({'|'.join(map(re.escape, names))})\s*\(") if names else None
+    out: list[str] = []
+    for source in log.scripts.values() if call else ():
+        path = run.locate_file(sandbox, source)
+        if path is None:
+            continue
+        try:
+            text, _ = sandbox.read_text(path, 256 * 1024)
+        except SandboxError:
+            continue
+        code = text.splitlines()
+        shown = sandbox.display(path)
+        for i, line in enumerate(code):
+            if call.search(line) and not line.lstrip().startswith(("//", "*", "/*")):
+                start = max(0, i - 3)
+                out.append(f"{shown}:{i + 1}\n" + "\n".join(
+                    clip_line(f"{n + 1}{'>' if n == i else ' '} {code[n]}", 200)
+                    for n in range(start, i + 1) if code[n].strip()))
+                if len(out) >= limit:
+                    return out
+    return out
+
+
+def _idle_processes(log, tasks: list[Task]) -> list[str]:
+    ran = {t.process for t in tasks}
+    return [p for p in log.processes if p not in ran]
+
+
+def _idle_text(log, idle: list[str]) -> str | None:
+    if not idle:
+        return None
+    return (f"{len(idle)} of {len(log.processes)}: {clip_line(', '.join(idle), 600)} — these processes are part of the "
+            "workflow and received no input at all. Expected for optional steps; otherwise an input channel was "
+            "empty (a join/filter/branch that matched nothing, a glob with no files) and the workflow code shows which")
+
+
+_SIGNALLED = {
+    "SIGINT": "Ctrl-C in the terminal, or an interrupt sent to it",
+    "SIGTERM": "`kill`, a scheduler or the system stopping the job or machine Nextflow ran in",
+    "SIGHUP": "the terminal or SSH session it ran in was closed",
+}
+
+
+def _signal_note(log) -> str | None:
+    cause = log.abort_cause[0].strip() if log.abort_cause else ""
+    if cause not in _SIGNALLED:
+        return None
+    return (f"the Nextflow process itself received {cause} (typically: {_SIGNALLED[cause]}), so the run was stopped "
+            "from outside. Tasks that failed or were aborted at that moment are a consequence, not the cause")
+
+
+def _script_lines(sandbox: Sandbox, run: Run, log, lines: list[str]) -> list[dict]:
+    """Where in the pipeline script an error happened, with the source lines when readable."""
+    out = []
+    for source, number in script_locations(log, lines)[:2]:
+        row: dict = {"line": f"{source.rsplit('/', 1)[-1]}:{number}"}
+        path = run.locate_file(sandbox, source) if "/" in source else None
+        if path is not None:
+            try:
+                text, _ = sandbox.read_text(path, 512 * 1024)
+                code = text.splitlines()
+                row["line"] = f"{sandbox.display(path)}:{number}"
+                row["source"] = "\n".join(clip_line(f"{i}{'>' if i == number else ' '} {code[i - 1]}", 160)
+                                          for i in range(max(1, number - 2), min(len(code), number + 2) + 1))
+            except SandboxError:
+                pass
+        elif "/" in source:
+            row["line"] = f"{_short_path(source)}:{number}"
+        out.append(row)
+    return out
 
 
 def _short_path(path: str) -> str:
@@ -268,11 +398,14 @@ def _same_inputs(sandbox: Sandbox, run: Run, failed: Task, tasks: list[Task], ta
 
 
 def _task_detail(sandbox: Sandbox, run: Run, t: Task, tail_lines: int, scheduler: bool, log=None) -> dict:
+    meaning = exit_codes.short_meaning(t.exit)
+    if t.exit == 0:
+        meaning = "the command itself succeeded; Nextflow failed the task afterwards (see nextflow_error)"
     detail: dict = {
         "task": t.name,
         "hash": t.hash,
         "status": t.status,
-        "exit": f"{t.exit if t.exit is not None else '-'} — {exit_codes.short_meaning(t.exit)}",
+        "exit": f"{t.exit if t.exit is not None else '-'} — {meaning}",
         "attempt": t.attempt,
         "error_action": t.error_action,
     }
@@ -281,6 +414,8 @@ def _task_detail(sandbox: Sandbox, run: Run, t: Task, tail_lines: int, scheduler
     if cause and not any("terminated with an error exit status" in line for line in cause):
         detail["nextflow_error"] = "\n".join(clip_lines(cause, head=6, tail=2)) + \
             "  (from the 'Error executing process' record in .nextflow.log)"
+    elif t.error and "terminated with an error exit status" not in t.error:
+        detail["nextflow_error"] = clip_line(t.error, 400) + "  (from .nextflow.log)"
     if scheduler and t.native_id:
         detail["job_id"] = t.native_id
     if t.cpus or t.memory or t.time:
@@ -321,13 +456,20 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
         if log.abort_cause:
             lines = log.abort_cause if not failed else log.abort_cause[:3]
             out["run_aborted_because"] = "\n".join(clip_lines(lines, head=30, tail=5))
+            out["run_stopped_by_signal"] = _signal_note(log)
         if not failed:
             validated = _validated_files(sandbox, r, log)
             if validated:
                 out["validated_files"] = validated
             errs = []
+            where = _script_lines(sandbox, r, log, [l for rec in log.errors for l in rec.lines])
+            if where:
+                out["pipeline_script_location"] = where
             for rec in log.errors[:5]:
-                body = [l for l in rec.lines if l.strip()]
+                # Java frames say nothing about the pipeline; '@unknown' is Nextflow's "no message"
+                body = [l for l in rec.lines if l.strip() and not java_frame(l) and l.strip() != "@unknown"]
+                if not body:
+                    continue
                 errs.append("\n".join(clip_lines(body, head=12, tail=3)))
             if errs:
                 out["log_errors"] = errs
@@ -339,6 +481,39 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
     elif not failed:
         notes.append("no .nextflow.log found for this run: errors that happen before any task starts "
                      "(parameter/samplesheet validation, config errors) are only recorded there")
+
+    ignored = [t for t in failed if (t.error_action or "").upper() == "IGNORE"]
+    if ignored:
+        out["ignored_failures"] = (f"{len(ignored)} of the {len(failed)} failed task(s) were ignored (errorStrategy "
+                                   "'ignore'): the run went on without their results, whatever its status says")
+    if log is not None and tasks and not log.abort_cause and effective_status(sandbox, r)[0] == "OK":
+        idle = _idle_processes(log, tasks)
+        out["processes_without_tasks"] = _idle_text(log, idle)
+        lost = _lost_samples(log, tasks)
+        if lost:
+            out["samples_lost_between_processes"] = {
+                "found": _lost_rows(lost, tasks),
+                "note": ("heuristic, compares task tags: no task was ever created for these, so nothing failed and the "
+                         "log has no error. Either the step does not apply to them, or their input was dropped on the "
+                         "way (join without a matching key, filter, branch)"),
+            }
+        # the first process that got nothing (or too little) is where to look
+        out["called_at"] = _call_sites(sandbox, r, log, [ps[0] for ps in lost.values()][:2] + idle[:2])
+    unfinished = [t for t in tasks if t.status == "UNFINISHED"]
+    if unfinished:
+        out["unfinished_tasks"] = (f"{len(unfinished)} (submitted; the log stops before they end, so Nextflow is still "
+                                   "running or was killed without writing its final records): "
+                                   + clip_line(", ".join(t.name for t in unfinished), 300))
+    aborted = [t for t in tasks if t.status == "ABORTED"]
+    if aborted:
+        out["aborted_tasks"] = (f"{len(aborted)} (killed by Nextflow when the run stopped; not failures of their own): "
+                                + clip_line(", ".join(t.name for t in aborted), 300))
+    pending = log.stats.get("pendingCount", 0) if log is not None else 0
+    if pending:
+        out["never_submitted"] = (
+            f"{pending} task(s) were still pending when the run stopped (pendingCount in the WorkflowStats line "
+            "of .nextflow.log). They were never submitted, so they have no trace row and no work directory, and "
+            "their names are not recorded: compare the samples above with the samplesheet to see which are missing")
 
     summary: dict = {"run": _run_summary(out), "failed_tasks": len(failed), "failed_groups": [],
                      "run_aborted": bool(log is not None and log.abort_cause)}
@@ -400,17 +575,6 @@ def failed_tasks_report(sandbox: Sandbox, run: str, run_name: str | None = None,
         blocks.append(block)
     out["failed_groups"] = blocks
 
-    pending = log.stats.get("pendingCount", 0) if log is not None else 0
-    if pending:
-        out["never_submitted"] = (
-            f"{pending} task(s) were still pending when the run stopped (pendingCount in the WorkflowStats line "
-            "of .nextflow.log). They were never submitted, so they have no trace row and no work directory, and "
-            "their names are not recorded: compare the samples above with the samplesheet to see which are missing")
-
-    aborted = [t for t in tasks if t.status == "ABORTED"]
-    if aborted:
-        out["aborted_tasks"] = (f"{len(aborted)} (killed by Nextflow when the run stopped; not failures of their own): "
-                                + clip_line(", ".join(t.name for t in aborted), 300))
     if budget <= 0 and sum(len(b["details"]) for b in blocks) < len(failed):
         notes.append(f"details limited to max_tasks={max_tasks}; raise it (max 20) to see more")
     if notes:

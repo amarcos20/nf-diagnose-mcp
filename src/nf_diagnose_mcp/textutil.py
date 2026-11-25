@@ -158,7 +158,9 @@ def render(obj: Any, indent: int = 0) -> str:
                 out.append(f"{pad}- {first}")
                 out.extend(body[1:])
             else:
-                out.append(f"{pad}- {item}")
+                first, *rest = str(item).split("\n")
+                out.append(f"{pad}- {first}")
+                out.extend(f"{pad}  {line}" for line in rest)
     else:
         out.append(f"{pad}{obj}")
     return "\n".join(line for line in out if line != "")

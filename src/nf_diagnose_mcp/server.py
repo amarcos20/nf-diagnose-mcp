@@ -136,6 +136,8 @@ def create_server(config: Config) -> FastMCP:
     async def failed_tasks(ctx: Context, run: str, run_name: str = "", tail_lines: int = 40,
                            max_tasks: int = 5) -> CallToolResult:
         """Show why a run failed: failed tasks with their evidence, or the run-level error.
+        Also for runs that ended OK but look incomplete: ignored failures, processes that
+        never got input, samples that disappear between processes.
 
         For each failed task (grouped by process and exit status; identical failures are
         shown once): exit status and its meaning, attempt, requested vs. used resources,

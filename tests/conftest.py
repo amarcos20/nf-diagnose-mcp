@@ -9,6 +9,7 @@ from nf_diagnose_mcp.sandbox import Sandbox
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "fixtures"
+N_RUNS = sum(len(p.read_text().splitlines()) for p in FIXTURES.glob("*/.nextflow/history"))
 
 # Only what git tracks is needed (see .gitignore); skip data a local run leaves behind.
 _SKIP = shutil.ignore_patterns("*.gz", "*.zip", "*.img", "*.png", "*.pdf", "*.svg", "*.parquet",

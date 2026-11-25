@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from .sandbox import Sandbox
+from .sandbox import Sandbox, SandboxError
 from .textutil import strip_ansi
 
 MAX_LOG_BYTES = 200 * 1024 * 1024
@@ -22,10 +22,18 @@ _RECORD = re.compile(
     r"^\S{2,12}-\d{1,2} \d\d:\d\d:\d\d\.\d{3} \[(?P<thread>.*?)\] (?P<level>[A-Z]+)\s+(?P<logger>\S+) - (?P<msg>.*)$"
 )
 _TASK = re.compile(
-    r"TaskHandler\[id: (?P<id>\d+); name: (?P<name>.*?); status: (?P<status>\w+); "
+    r"TaskHandler\[(?:jobId: (?P<job_id>[^;]*); )?id: (?P<id>\d+); name: (?P<name>.*?); status: (?P<status>\w+); "
     r"exit: (?P<exit>\S+); error: (?P<error>.*?); workDir: (?P<workdir>[^\s\]]+)"
 )
 _SUBMIT = re.compile(r"^\[(?P<hash>\w\w/\w{6})\] (?:Re-)?[Ss]ubmitted process > (?P<name>.*)$")
+# a task whose results were reused (-resume, or a storeDir)
+_CACHED = re.compile(r"^\[(?P<hash>\w\w/\w{6}|skipping)\s*\] (?:Cached|Stored) process > (?P<name>.*)$")
+# what Nextflow did about a failed task, when it did not end the run
+_NOTE = re.compile(r"^\[(?P<hash>\w\w/\w{6})\] NOTE: .* -- (?P<action>Error is ignored|Execution is retried)")
+_CONDITION_TASK = re.compile(r"^\s+task: name=(?P<name>.*); work-dir=(?P<workdir>\S+)")
+_CONDITION_ERROR = re.compile(r"^\s+error \[(?P<cls>[\w.$]+)\]: (?P<text>.*)$")
+_SCRIPT_FILE = re.compile(r"^\s+(\S+): (\S.*)$")
+_SCRIPT_FRAME = re.compile(r"\((?P<script>Main|_nf_script_\w+|Script_\w+|_nf_config_\w+):(?P<line>\d+)\)\s*$")
 _PROCESS_ERROR = re.compile(r"^Error executing process > '(?P<name>.*)'\s*$")
 _STATS = re.compile(r"WorkflowStats\[(?P<body>[^\]]*)\]")
 _SUMMARY_KEY = re.compile(r"^\s{2}(\w+)\s*: (.*)$")
@@ -70,6 +78,15 @@ class LogInfo:
     process_errors: dict[str, list[str]] = field(default_factory=dict)
     validated_files: list[str] = field(default_factory=list)   # nf-schema "Started validating <path>"
     stats: dict[str, int] = field(default_factory=dict)
+    cached: dict[str, str] = field(default_factory=dict)       # hash -> name of a task that was not run again
+    submitted: dict[str, str] = field(default_factory=dict)    # hash -> name
+    # work dir -> (exception class, message): every task failure Nextflow handled,
+    # including those with exit status 0 (e.g. a declared output that was not produced)
+    task_errors: dict[str, tuple[str, str]] = field(default_factory=dict)
+    actions: dict[str, str] = field(default_factory=dict)      # hash -> IGNORE / RETRY
+    processes: list[str] = field(default_factory=list)         # processes the workflow started
+    task_order: dict[str, None] = field(default_factory=dict)  # task names, as first submitted or found cached
+    scripts: dict[str, str] = field(default_factory=dict)      # script class -> source file
     completed: bool = False
     truncated: bool = False
 
@@ -89,6 +106,43 @@ def _caused_by(lines: list[str]) -> list[str]:
     return cause
 
 
+def java_frame(line: str) -> bool:
+    return line.startswith(("\tat ", "\t... "))
+
+
+def script_locations(info: LogInfo, lines: list[str]) -> list[tuple[str, int]]:
+    """(source file, line) for the frames of a stack trace that are in a pipeline
+    script: the only part of a Java stack trace that says where the error is."""
+    found: dict[tuple[str, int], None] = {}
+    for line in lines:
+        m = _SCRIPT_FRAME.search(line) if java_frame(line) else None
+        if m:
+            name = m.group("script")
+            source = info.scripts.get(name) or ("main script" if name == "Main" else name)
+            found.setdefault((source, int(m.group("line"))), None)
+    return list(found)
+
+
+def parse_stats(body: str) -> dict[str, int]:
+    """The counters of a ``WorkflowStats[...]`` line."""
+    stats: dict[str, int] = {}
+    for part in body.split(";"):
+        key, _, value = part.strip().partition("=")
+        if value.isdigit():
+            stats[key] = int(value)
+    return stats
+
+
+def tail_stats(sandbox: Sandbox, path, max_bytes: int = 128 * 1024) -> dict[str, int]:
+    """The final task counters of a run, without parsing the whole log. Empty if not there."""
+    try:
+        text, _ = sandbox.read_text(path, max_bytes, tail=True)
+    except SandboxError:
+        return {}
+    matches = _STATS.findall(text)
+    return parse_stats(matches[-1]) if matches else {}
+
+
 def parse_log(sandbox: Sandbox, path, max_bytes: int = MAX_LOG_BYTES) -> LogInfo:
     info = LogInfo(path=str(path))
     try:
@@ -98,9 +152,17 @@ def parse_log(sandbox: Sandbox, path, max_bytes: int = MAX_LOG_BYTES) -> LogInfo
 
     current: LogRecord | None = None
     in_abort = False
+    condition_dir: str | None = None
 
     def finish(record: LogRecord | None) -> None:
-        if record is None or record.level not in ("ERROR", "WARN"):
+        if record is None:
+            return
+        if record.first == "Operation aborted" and not info.abort_cause and len(record.lines) > 1:
+            # a run refused before it started (unknown profile, missing file...): only a DEBUG record
+            lines = [l for l in record.lines[1:] if not java_frame(l)]
+            lines[0] = re.sub(r"^nextflow\.exception\.\w+: ", "", lines[0]) if lines else ""
+            info.abort_cause = lines
+        if record.level not in ("ERROR", "WARN"):
             return
         while record.lines and not record.lines[-1].strip():
             record.lines.pop()
@@ -123,6 +185,18 @@ def parse_log(sandbox: Sandbox, path, max_bytes: int = MAX_LOG_BYTES) -> LogInfo
             if in_abort:
                 info.abort_cause.append(line)
             if current is not None:
+                if current.first.startswith("Handling unexpected condition for"):
+                    tm = _CONDITION_TASK.match(line)
+                    em = _CONDITION_ERROR.match(line)
+                    if tm:
+                        condition_dir = tm.group("workdir")
+                    elif em and condition_dir:
+                        info.task_errors[condition_dir] = (em.group("cls").rsplit(".", 1)[-1], em.group("text"))
+                        condition_dir = None
+                elif current.first.startswith("Parsed script files"):
+                    fm = _SCRIPT_FILE.match(line)
+                    if fm and len(info.scripts) < 2000:
+                        info.scripts[fm.group(1)] = fm.group(2)
                 if len(current.lines) < MAX_RECORD_LINES:
                     current.lines.append(line)
                 else:
@@ -170,14 +244,25 @@ def parse_log(sandbox: Sandbox, path, max_bytes: int = MAX_LOG_BYTES) -> LogInfo
         elif "WorkflowStats[" in msg:
             sm = _STATS.search(msg)
             if sm:
-                for part in sm.group("body").split(";"):
-                    key, _, value = part.strip().partition("=")
-                    if value.isdigit():
-                        info.stats[key] = int(value)
+                info.stats.update(parse_stats(sm.group("body")))
+        elif msg.startswith("Starting process > "):
+            name = msg.split("> ", 1)[1].strip()
+            if name not in info.processes:
+                info.processes.append(name)
         else:
             sub = _SUBMIT.match(msg)
+            cached = None if sub else _CACHED.match(msg)
+            note = None if sub or cached else _NOTE.match(msg)
             if sub:
                 info.hash_by_name.setdefault(sub.group("name"), []).append(sub.group("hash"))
+                info.submitted[sub.group("hash")] = sub.group("name")
+                info.task_order.setdefault(sub.group("name"))
+            elif cached:
+                key = cached.group("hash")
+                info.task_order.setdefault(cached.group("name"))
+                info.cached[key if key != "skipping" else f"skipping:{cached.group('name')}"] = cached.group("name")
+            elif note:
+                info.actions[note.group("hash")] = "IGNORE" if "ignored" in note.group("action") else "RETRY"
     finish(current)
     while info.abort_cause and not info.abort_cause[-1].strip():
         info.abort_cause.pop()
