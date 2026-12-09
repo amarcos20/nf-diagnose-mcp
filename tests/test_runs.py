@@ -87,3 +87,59 @@ def test_outdir_without_launch_dir(copy_fixture):
     out = tools.failed_tasks(sandbox, str(path / "results"))
     assert "exit: 137" in out and "failed_attempts: 4" in out
     assert "no .nextflow.log found" not in out          # tasks did fail, so no such note
+
+
+def _as_epi2me_layout(path, option="--out_dir"):
+    """Rewrite a copied nf-core fixture the way EPI2ME workflows leave their output:
+    ``<out_dir>/execution/{report.html,trace.txt}``, no timestamp in the names, ``--out_dir``."""
+    import os
+    import shutil
+    results = path / "results"
+    execution = results / "execution"
+    execution.mkdir()
+    pinfo = results / "pipeline_info"
+    shutil.copy(next(pinfo.glob("execution_trace_*.txt")), execution / "trace.txt")
+    shutil.copy(next(pinfo.glob("execution_report_*.html")), execution / "report.html")
+    shutil.rmtree(pinfo)
+    for f in (path / ".nextflow" / "history", path / ".nextflow.log"):
+        f.write_text(f.read_text().replace("--outdir", option))
+    start = (path / ".nextflow" / "history").read_text().split("\t")[0]
+    from datetime import datetime
+    t = datetime.strptime(start, "%Y-%m-%d %H:%M:%S").timestamp() + 60
+    for f in execution.iterdir():
+        os.utime(f, (t, t))
+
+
+def test_epi2me_execution_dir_is_attached_to_its_run(copy_fixture):
+    sandbox, path = copy_fixture("demo-oom")
+    _as_epi2me_layout(path)
+    runs, _ = discover(sandbox, path)
+    assert len(runs) == 1
+    run = runs[0]
+    assert run.trace_path == path / "results" / "execution" / "trace.txt"
+    assert run.report_path == path / "results" / "execution" / "report.html"
+    out = tools.failed_tasks(sandbox, str(path))
+    assert "exit: 137" in out and "failed_attempts: 4" in out
+
+
+def test_epi2me_execution_belongs_to_the_latest_run_that_started_before_it(copy_fixture):
+    """The files are overwritten by every run: an older run must not claim them."""
+    sandbox, path = copy_fixture("demo-oom")
+    _as_epi2me_layout(path)
+    history = path / ".nextflow" / "history"
+    row = history.read_text().rstrip("\n")
+    older = row.replace("2026-11-11 17:38:36", "2026-11-10 09:00:00").replace("high_raman", "older_run")
+    history.write_text(older + "\n" + row + "\n")
+    runs, _ = discover(sandbox, path)
+    by_name = {r.name: r for r in runs}
+    assert by_name["high_raman"].trace_path is not None
+    assert by_name["older_run"].trace_path is None and by_name["older_run"].report_path is None
+
+
+def test_epi2me_out_dir_option_is_followed(copy_fixture):
+    """The output directory is found from --out_dir, also when it is not below the launch directory scan."""
+    sandbox, path = copy_fixture("demo-oom")
+    _as_epi2me_layout(path)
+    from nf_diagnose_mcp.runs import runs_in_launch_dir
+    runs = runs_in_launch_dir(sandbox, path, [])
+    assert runs[0].report_path is not None and runs[0].outdir == path / "results"

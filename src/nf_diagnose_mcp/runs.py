@@ -168,7 +168,7 @@ def scan(sandbox: Sandbox, root: Path, max_depth: int = 4) -> tuple[list[Path], 
             child = current / name
             if not sandbox.is_dir(child) or child.is_symlink():
                 continue
-            if name == "pipeline_info":
+            if name == "pipeline_info" or is_execution_dir(sandbox, child):
                 pinfo.append(child)
                 continue
             if depth < max_depth:
@@ -203,10 +203,33 @@ class TraceSet:
     report: Path | None = None
     params: Path | None = None
     versions: Path | None = None
+    mtime: datetime | None = None   # only for un-timestamped files (epi2me ``execution/``)
+
+
+# EPI2ME workflows (wf-16s, wf-metagenomics, ...) write the same Nextflow report and
+# trace to ``<out_dir>/execution/``, overwritten by every run and with no timestamp in the name.
+EXECUTION_DIR = "execution"
+EXECUTION_FILES = (("trace.txt", "trace"), ("report.html", "report"))
+
+
+def is_execution_dir(sandbox: Sandbox, path: Path) -> bool:
+    return path.name == EXECUTION_DIR and any(f in sandbox.listdir(path) for f, _ in EXECUTION_FILES)
 
 
 def trace_sets(sandbox: Sandbox, pinfo_dir: Path) -> list[TraceSet]:
     names = sandbox.listdir(pinfo_dir)
+    if is_execution_dir(sandbox, pinfo_dir):
+        found = TraceSet(pinfo_dir.parent, None)
+        stamps = []
+        for fname, attr in EXECUTION_FILES:
+            if fname in names:
+                setattr(found, attr, pinfo_dir / fname)
+                m = sandbox.mtime(pinfo_dir / fname)
+                if m:
+                    stamps.append(m)
+        if stamps:
+            found.mtime = datetime.fromtimestamp(max(stamps))
+        return [found]
     sets: dict[str, TraceSet] = {}
     for name in names:
         for prefix, attr in (("execution_trace_", "trace"), ("execution_report_", "report")):
@@ -258,11 +281,13 @@ def runs_in_launch_dir(sandbox: Sandbox, launch_dir: Path, pinfo_dirs: list[Path
     if pinfo_dirs is None:
         _, pinfo_dirs, _ = scan(sandbox, launch_dir, max_depth=2)
     for run in runs:
-        outdir = option_from_command(run.command, "--outdir")
-        if outdir:
+        for option, sub in (("--outdir", "pipeline_info"), ("--out_dir", EXECUTION_DIR)):
+            outdir = option_from_command(run.command, option)
+            if not outdir:
+                continue
             cand = Path(outdir) if Path(outdir).is_absolute() else launch_dir / outdir
-            if sandbox.is_dir(cand / "pipeline_info"):
-                real = sandbox.resolve(cand / "pipeline_info")
+            if sandbox.is_dir(cand / sub):
+                real = sandbox.resolve(cand / sub)
                 if real not in pinfo_dirs:
                     pinfo_dirs.append(real)
     sets = [s for d in pinfo_dirs for s in trace_sets(sandbox, d)]
@@ -293,6 +318,18 @@ def assign_trace_sets(runs: list[Run], sets: list[TraceSet]) -> None:
         used_sets.add(sid)
         used_runs.add(rid)
         _attach(r, s)
+    # un-timestamped files (``execution/``): overwritten by every run, so they belong to the
+    # latest run that started before the file was last written
+    for s in sets:
+        if s.ts is not None or s.mtime is None or id(s) in used_sets:
+            continue
+        cands = [(parse_ts(r.started), r) for r in runs if id(r) not in used_runs]
+        cands = [(t, r) for t, r in cands if t is not None and t <= s.mtime]
+        if cands:
+            _, r = max(cands, key=lambda c: c[0])
+            used_sets.add(id(s))
+            used_runs.add(id(r))
+            _attach(r, s)
     # a lone run with a lone, unmatched set (no usable timestamps)
     left_sets = [s for s in sets if id(s) not in used_sets]
     left_runs = [r for r in runs if id(r) not in used_runs]

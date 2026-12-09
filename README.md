@@ -345,12 +345,15 @@ In Claude Code the prompt appears as `/mcp__nf-diagnose__diagnose_run`.
 | `.nextflow.log`, `.nextflow.log.N` | Errors, the abort cause, executor, work directory, validated files, pending-task count, and tasks when nothing else has them |
 | `pipeline_info/execution_report_*.html` | The richest task table: attempt, work directory, requested CPUs, memory and time |
 | `pipeline_info/execution_trace_*.txt` | Task table when the report is missing or has none |
+| `execution/report.html`, `execution/trace.txt` | The same two files as written by EPI2ME workflows (e.g. `wf-16s`) in `--out_dir`; no timestamp in the name |
 | `work/xx/yyyy…/.command.sh`, `.command.run`, `.command.err`, `.command.log`, `.exitcode` | Evidence for each failed task |
 | Pipeline scripts named in the log, if in the allowed roots | The line of an error in the workflow code, and where a process is called |
 | Dates of input files and of `bin/` scripts | `compare_runs` |
 | The file named in a validation error (e.g. the samplesheet) | Its first lines |
 
-Trace and report files are matched to runs by timestamp. Task directories are
+Trace and report files are matched to runs by timestamp. The `execution/` files of
+EPI2ME workflows have none: they are overwritten by every run, so they are given to
+the latest run that started before the file was last written. Task directories are
 located by their recorded path and, if the run directory was moved or copied
 from a cluster, by their hash under `work/`.
 
