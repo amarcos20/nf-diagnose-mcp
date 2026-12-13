@@ -90,6 +90,8 @@ you choose.
 
 ## How it works
 
+A black-and-white diagram with the reason for every design choice is in [`ARCHITECTURE.pdf`](ARCHITECTURE.pdf).
+
 The assistant calls one of five tools over stdio. Each tool reads the run's
 files through the sandbox and returns bounded text plus a small
 summary; nothing flows back to the disk. The server also offers one prompt
